@@ -1267,5 +1267,217 @@ var tries=0;(function wait(){
 }catch(e){}
 })();
 </script>
+<script>
+/* ===== AI Motivation + AI MCQ practice (OpenRouter). Settings come from the admin panel (Realtime Database node "ai": m* and q* fields). Nothing above is changed; without settings both features stay hidden and the old behaviour continues. ===== */
+(function(){
+try{
+var AI={},DEF='https://openrouter.ai/api/v1/chat/completions';
+function $(i){return document.getElementById(i)}
+function hi(){try{return typeof curLang!=='undefined'&&curLang==='hi'}catch(e){return false}}
+function T(en,h){return hi()?h:en}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function cut(s,n){s=String(s==null?'':s).replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n)+'…':s}
+function url(s){var u=String(s||DEF).trim().replace(/\/+$/,'');if(!/\/chat\/completions$/.test(u))u+='/chat/completions';return u}
+function models(v){var m=String(v||'').split(',').map(function(x){return x.trim()}).filter(Boolean);return m.length?m:['openrouter/free']}
+/* p = 'm' (motivation) or 'q' (MCQ). Own key/server if set, otherwise the AI assistant's. */
+function cfgOf(p){
+ if(AI[p+'off'])return null;
+ var own=AI[p+'key']||AI[p+'server'];
+ var key=String(own?(AI[p+'key']||''):(AI.key||'')).trim(),srv=String(own?(AI[p+'server']||''):(AI.server||'')).trim();
+ if(!key&&!srv)return null;
+ return {key:key,url:url(srv),models:models(AI[p+'model']||AI.model)}
+}
+function clean(s){return String(s||'').replace(/<think>[\s\S]*?<\/think>/gi,'').replace(/```(?:json)?/gi,'').trim()}
+async function chat(cfg,msgs,max,temp,ms){
+ var last='';
+ for(var i=0;i<cfg.models.length;i++){
+  var tm=null;
+  try{
+   var h={'Content-Type':'application/json'};if(cfg.key)h.Authorization='Bearer '+cfg.key;
+   var ac=new AbortController();tm=setTimeout(function(){ac.abort()},ms);
+   var r=await fetch(cfg.url,{method:'POST',headers:h,signal:ac.signal,body:JSON.stringify({model:cfg.models[i],messages:msgs,max_tokens:max,temperature:temp})});
+   clearTimeout(tm);
+   var j=await r.json().catch(function(){return{}});
+   if(r.ok){var c=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;if(Array.isArray(c))c=c.map(function(x){return x.text||''}).join('');c=clean(c);if(c)return c;last='empty'}
+   else last=(j.error&&j.error.message)||('error '+r.status)
+  }catch(e){clearTimeout(tm);last='network'}
+ }
+ throw new Error(last||'failed')
+}
+var st=document.createElement('style');
+st.textContent='.mtv-ai{margin-left:auto;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:99px;padding:4px 11px;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}.mtv-ai:disabled{opacity:.6}'+
+'.aq{margin:12px 0}.aq input{display:block;width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-top:8px}.aq .btn{width:100%;margin-top:10px}.aq .btn:disabled{opacity:.6}'+
+'.aq-top{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;color:var(--mute)}.aq-bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0}.aq-bar i{display:block;height:100%;background:var(--brand)}'+
+'.aq-q{font-weight:700;line-height:1.45;margin-top:8px;overflow-wrap:anywhere}.aq-opt{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer;overflow-wrap:anywhere}'+
+'.aq-opt.ok{background:#1f7a5c;color:#fff;border-color:#1f7a5c}.aq-opt.bad{background:#c0392b;color:#fff;border-color:#c0392b}.aq-ex{margin-top:10px;font-size:.88rem;color:var(--mute);overflow-wrap:anywhere}.aq-err{margin-top:8px;font-size:.85rem;color:#c0392b}.aq-wr{margin-top:10px;font-size:.88rem;overflow-wrap:anywhere}';
+document.head.appendChild(st);
+
+/* ---------- 1) AI motivation on the home card ---------- */
+var EV=6*3600*1000,MK='rc_aimot',applying=false,mobs=null,mbusy=false,failAt=0,mbtn=null;
+function slot(){var n=Date.now()-new Date().getTimezoneOffset()*60000;return Math.floor(n/EV)}
+function rd(){try{return JSON.parse(localStorage.getItem(MK)||'null')}catch(e){return null}}
+function wr(o){try{localStorage.setItem(MK,JSON.stringify(o))}catch(e){}}
+function mq(){var c=rd();return c&&c.slot===slot()&&c.q&&c.q.length===5?c.q:null}
+function setT(id,v){var e=$(id);if(e&&e.textContent!==v)e.textContent=v}
+function applyMot(anim){
+ var q=mq(),box=$('mtv');if(!q||!box||!cfgOf('m'))return;
+ applying=true;
+ try{
+  setT('mtvE',q[0]);setT('mtvQ',q[1]);setT('mtvH',q[2]);setT('mtvM',hi()?('🎯 मिशन: '+q[4]):('🎯 Mission: '+q[3]));
+  if(anim){box.classList.remove('mtv-new');void box.offsetWidth;box.classList.add('mtv-new')}
+ }finally{if(mobs)mobs.takeRecords();applying=false}
+}
+function pj(t){var a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
+async function genMot(force){
+ var cfg=cfgOf('m');if(!cfg||mbusy)return;
+ if(!force&&(mq()||Date.now()-failAt<300000))return;
+ mbusy=true;if(mbtn){mbtn.disabled=true;mbtn.textContent='✨ …'}
+ try{
+  var c=rd(),prev=c&&c.q?c.q[1]:'',extra=AI.mstyle?(' Extra style instructions from the institute: '+cut(AI.mstyle,600)):'';
+  var msgs=[{role:'system',content:'You write short, powerful motivational messages for Indian school and competitive-exam students inside the Radha Classes app. Be positive, simple and original.'},
+   {role:'user',content:'Write a fresh motivational message for today (variation '+(Date.now()%1000)+').'+(prev?' It must be different from this one: "'+cut(prev,120)+'".':'')+extra+' Return ONLY one JSON object, no markdown and no other text: {"emoji":"one emoji","en":"one sentence in simple English, max 25 words","hi":"the same idea in simple Hindi (Devanagari), max 30 words","mission_en":"one tiny study action for today in English, max 12 words","mission_hi":"the same action in Hindi, max 14 words"}'}];
+  var o=pj(await chat(cfg,msgs,500,0.9,45000));
+  if(!o||!o.en||!o.hi)throw new Error('bad');
+  var q=[cut(o.emoji||'🔥',4),cut(o.en,220),cut(o.hi,260),cut(o.mission_en||'Study one topic with full focus today.',120),cut(o.mission_hi||'आज एक टॉपिक पूरे फोकस से पढ़ो।',140)];
+  wr({slot:slot(),q:q});applyMot(true);failAt=0
+ }catch(e){failAt=Date.now()}
+ mbusy=false;if(mbtn){mbtn.disabled=false;mbtn.textContent='✨ '+T('New','नया')}
+}
+(function(){
+ var box=$('mtv'),top=box&&box.querySelector('.mtv-top');if(!box||!top)return;
+ mbtn=el('button','mtv-ai','✨ '+T('New','नया'));mbtn.type='button';mbtn.style.display='none';mbtn.setAttribute('aria-label','New AI motivation');
+ mbtn.onclick=function(){genMot(true)};top.appendChild(mbtn);
+ mobs=new MutationObserver(function(){if(!applying)applyMot(false)});
+ mobs.observe(box,{childList:true,subtree:true,characterData:true});
+})();
+
+/* ---------- 2) AI MCQ practice (20 questions) inside Test series ---------- */
+function norm(x){
+ if(!x||typeof x!=='object')return null;
+ var q=cut(x.q||x.question,300),o=x.o||x.options;
+ if(q.length<5||!Array.isArray(o)||o.length!==4)return null;
+ o=o.map(function(v){return cut(typeof v==='string'?v:(v&&v.text)||String(v),160)});
+ if(o.every(function(s){return /^\(?[A-Da-d][\).:\-]\s+/.test(s)}))o=o.map(function(s){return s.replace(/^\(?[A-Da-d][\).:\-]\s+/,'')});
+ if(o.some(function(s){return !s})||new Set(o.map(function(s){return s.toLowerCase()})).size<4)return null;
+ var a=x.a!=null?x.a:(x.answer!=null?x.answer:x.correct);
+ if(typeof a==='string'){var m=a.trim();if(/^[A-Da-d]$/.test(m))a='ABCD'.indexOf(m.toUpperCase());else if(/^[0-3]$/.test(m))a=+m;else{a=o.findIndex(function(s){return s.toLowerCase()===m.toLowerCase()})}}
+ a=+a;if(!(a>=0&&a<=3)||a!==Math.floor(a))return null;
+ return {q:q,o:o,a:a,e:cut(x.e||x.explanation||'',220)}
+}
+function parseQ(t){
+ var arr=[],a=t.indexOf('['),b=t.lastIndexOf(']');
+ if(a>=0&&b>a){try{arr=JSON.parse(t.slice(a,b+1))}catch(e){arr=[]}}
+ if(!Array.isArray(arr)||!arr.length){var o=pj(t);arr=o&&Array.isArray(o.questions)?o.questions:[]}
+ /* a reply cut off in the middle: keep the complete objects */
+ if(!arr.length&&a>=0){var parts=t.slice(a+1).split(/\}\s*,\s*\{/);parts.forEach(function(p,i){p=(i?'{':'')+p;if(i<parts.length-1)p+='}';p=p.trim();if(p[0]!=='{')return;if(p[p.length-1]!=='}')return;try{arr.push(JSON.parse(p))}catch(e){}})}
+ return arr.map(norm).filter(Boolean)
+}
+async function makeMCQ(sub,topic){
+ var cfg=cfgOf('q');if(!cfg)throw new Error('off');
+ var got=[],seen={},tries=0,extra=AI.qextra?(' Extra instructions from the institute: '+cut(AI.qextra,600)):'';
+ while(got.length<20&&tries<3){
+  tries++;var need=20-got.length;
+  var avoid=got.length?(' Do not repeat these questions: '+got.map(function(q){return cut(q.q,60)}).join(' | ')+'.'):'';
+  var msgs=[{role:'system',content:'You are an exam-paper setter for an Indian coaching institute. You write accurate multiple-choice questions with exactly one correct answer. You reply with JSON only.'},
+   {role:'user',content:'Create '+need+' multiple-choice questions on the subject "'+sub+'"'+(topic?(' (topic: "'+topic+'")'):'')+'. Language: '+(hi()?'Hindi (Devanagari), keep common technical terms in English':'simple English')+'. Level: school students and beginner competitive exams. Each question has exactly 4 options and exactly one correct option; spread the correct option across A, B, C and D. Add a one-line explanation (max 20 words).'+extra+avoid+' Return ONLY a JSON array, no markdown and no text before or after: [{"q":"question","o":["option A","option B","option C","option D"],"a":0,"e":"short explanation"}] where "a" is the index (0 to 3) of the correct option.'}];
+  try{
+   var txt=await chat(cfg,msgs,need>10?5200:3200,0.6,90000);
+   parseQ(txt).forEach(function(q){var k=q.q.toLowerCase().slice(0,80);if(!seen[k]&&got.length<20){seen[k]=1;got.push(q)}})
+  }catch(e){if(got.length<5)throw e;break}
+ }
+ if(got.length<5)throw new Error('few');
+ return got
+}
+var boxes=[];
+function build(askSubj){
+ var box=el('div','card aq'),S={qs:[],i:0,score:0,wrong:[],busy:false,forSub:'',sub:'',topic:''};
+ box.style.display='none';
+ function clear(){box.innerHTML=''}
+ function subjectNow(){var e=$('tsn');return e?e.textContent.trim():''}
+ function start(err){
+  clear();
+  box.appendChild(el('b','',T('✨ AI practice: 20 MCQs','✨ AI प्रैक्टिस: 20 MCQ')));
+  box.appendChild(el('div','sub',askSubj?T('Type a subject and get 20 fresh multiple-choice questions.','विषय लिखें और 20 नए MCQ पाएँ।'):T('Get 20 fresh multiple-choice questions on this subject.','इस विषय के 20 नए MCQ पाएँ।')));
+  var si=null;
+  if(askSubj){si=el('input');si.type='text';si.maxLength=60;si.placeholder=T('Subject (e.g. Maths)','विषय (जैसे गणित)');si.value=S.sub||'';box.appendChild(si)}
+  var ti=el('input');ti.type='text';ti.maxLength=80;ti.placeholder=T('Topic / chapter (optional)','टॉपिक / चैप्टर (वैकल्पिक)');ti.value=S.topic||'';box.appendChild(ti);
+  var b=el('button','btn',T('Generate 20 MCQs','20 MCQ बनाएँ'));b.type='button';box.appendChild(b);
+  var er=el('div','aq-err',err||'');box.appendChild(er);
+  b.onclick=function(){
+   if(S.busy)return;
+   var s=askSubj?si.value.trim():subjectNow();
+   if(!s){er.textContent=T('Enter a subject first.','पहले विषय लिखें।');return}
+   S.topic=ti.value.trim();if(askSubj)S.sub=s;
+   S.busy=true;b.disabled=true;b.textContent=T('Writing your questions… this can take up to a minute','सवाल बन रहे हैं… 1 मिनट तक लग सकता है');er.textContent='';
+   makeMCQ(s,S.topic).then(function(qs){
+    S.busy=false;
+    if(!askSubj&&subjectNow()!==s){start();return}
+    S.qs=qs;S.i=0;S.score=0;S.wrong=[];S.forSub=s;showQ()
+   }).catch(function(){S.busy=false;start(T('Could not make the questions right now. Please try again in a moment.','अभी सवाल नहीं बन पाए। कृपया थोड़ी देर बाद फिर कोशिश करें।'))})
+  }
+ }
+ function showQ(){
+  clear();var n=S.qs.length,q=S.qs[S.i],ans=false;
+  var tp=el('div','aq-top'),sc=el('span','',T('Score ','स्कोर ')+S.score);
+  tp.appendChild(el('span','',T('Question ','प्रश्न ')+(S.i+1)+' / '+n));tp.appendChild(sc);box.appendChild(tp);
+  var bar=el('div','aq-bar'),bi=el('i');bi.style.width=Math.round(S.i*100/n)+'%';bar.appendChild(bi);box.appendChild(bar);
+  box.appendChild(el('div','aq-q',q.q));
+  var ex=el('div','aq-ex');ex.style.display='none';
+  var nx=el('button','btn',S.i+1<n?T('Next question','अगला प्रश्न'):T('See result','रिज़ल्ट देखें'));nx.type='button';nx.style.display='none';
+  var btns=[];
+  q.o.forEach(function(t,k){
+   var b=el('button','aq-opt','ABCD'.charAt(k)+'. '+t);b.type='button';btns.push(b);
+   b.onclick=function(){
+    if(ans)return;ans=true;
+    var right=k===q.a;
+    if(right){S.score++;sc.textContent=T('Score ','स्कोर ')+S.score}else S.wrong.push(q);
+    b.classList.add(right?'ok':'bad');btns[q.a].classList.add('ok');
+    ex.textContent=(right?T('Correct! ','सही! '):(T('Wrong. Correct answer: ','गलत। सही उत्तर: ')+'ABCD'.charAt(q.a)+'. '))+(q.e||'');
+    ex.style.display='';nx.style.display=''
+   };
+   box.appendChild(b)
+  });
+  box.appendChild(ex);box.appendChild(nx);
+  nx.onclick=function(){if(S.i+1<n){S.i++;showQ()}else result()}
+ }
+ function result(){
+  clear();var n=S.qs.length,pc=Math.round(S.score*100/n);
+  box.appendChild(el('b','',T('Your result','आपका रिज़ल्ट')));
+  var big=el('div','aq-q',S.score+' / '+n+' ('+pc+'%)');big.style.fontSize='1.6rem';box.appendChild(big);
+  box.appendChild(el('div','sub',pc>=80?T('Excellent! Keep it up. 🏆','शानदार! ऐसे ही लगे रहो। 🏆'):pc>=50?T('Good effort. Revise the missed topics and try again. 💪','अच्छा प्रयास। छूटे टॉपिक दोहराओ और फिर कोशिश करो। 💪'):T('Do not worry. Read the explanations and try again. 🌱','चिंता मत करो। एक्सप्लेनेशन पढ़ो और फिर कोशिश करो। 🌱')));
+  if(S.wrong.length){
+   var w=el('div','aq-wr');w.appendChild(el('b','',T('Questions to revise','दोहराने वाले सवाल')));
+   S.wrong.forEach(function(q){var d=el('div','aq-ex',q.q+' → '+'ABCD'.charAt(q.a)+'. '+q.o[q.a]);w.appendChild(d)});box.appendChild(w)
+  }
+  var r1=el('button','btn',T('Try the same questions again','यही सवाल फिर से हल करें'));r1.type='button';r1.onclick=function(){S.i=0;S.score=0;S.wrong=[];showQ()};box.appendChild(r1);
+  var r2=el('button','btn',T('New 20 MCQs','नए 20 MCQ'));r2.type='button';r2.onclick=function(){S.qs=[];start()};box.appendChild(r2)
+ }
+ start();
+ if(!askSubj){
+  var sp=$('tsub');
+  if(sp)new MutationObserver(function(){if(sp.classList.contains('on')&&S.qs.length&&!S.busy&&S.forSub!==subjectNow()){S.qs=[];start()}}).observe(sp,{attributes:true,attributeFilter:['class']})
+ }
+ return box
+}
+(function(){
+ var tg=$('tgrid'),tl=$('tsl');
+ if(tg&&tg.parentNode){var b1=build(true);tg.parentNode.insertBefore(b1,tg.nextSibling);boxes.push(b1)}
+ if(tl&&tl.parentNode){var b2=build(false);tl.parentNode.insertBefore(b2,tl);boxes.push(b2)}
+})();
+
+function sync(){
+ var q=!!cfgOf('q');boxes.forEach(function(b){b.style.display=q?'':'none'});
+ if(mbtn)mbtn.style.display=cfgOf('m')?'':'none'
+}
+var tries=0;(function wait(){
+ if(window.firebase&&firebase.apps&&firebase.apps.length){
+  try{firebase.database().ref('ai').on('value',function(s){AI=s.val()||{};sync();applyMot(false);genMot(false)},function(){})}catch(e){}
+ }else if(++tries<60)setTimeout(wait,500)
+})();
+setInterval(function(){genMot(false)},60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)genMot(false)});
+}catch(e){}
+})();
+</script>
 </body>
 </html>
