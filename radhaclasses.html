@@ -362,7 +362,7 @@ nav.chat #exchip{display:none}
 #lb.on{display:grid;animation:pop2 .25s}
 #lb img{max-width:94%;max-height:86%;border-radius:12px}
 @media (prefers-reduced-motion:reduce){nav.chat.hasimg #ptray,#lb.on{animation:none}nav.chat #pbtn{transition:none}}
-/* ===== Motivation card (changes every 6 hours) ===== */
+/* ===== Motivation card (changes every 3 hours) ===== */
 .mtv{position:relative;overflow:hidden;border-radius:18px;padding:16px;margin:6px 0 18px;color:#fff;background:linear-gradient(120deg,var(--g1,#7a3fb0),var(--g2,#27338a),var(--g1,#7a3fb0));background-size:240% 100%;animation:mtvbg 10s ease-in-out infinite alternate;box-shadow:0 8px 22px rgba(39,51,138,.25)}
 .mtv::before,.mtv::after{content:"";position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.28),rgba(255,255,255,0) 70%)}
 .mtv::before{width:150px;height:150px;right:-40px;top:-50px;animation:mtvfloat 7s ease-in-out infinite}
@@ -926,9 +926,9 @@ function openSetItem(it){dt.textContent=it[0];db.innerHTML='';db.appendChild(it[
 applyAll();
 </script>
 <script>
-/* ===== Motivation card: new message every 6 hours (same message all 6 hours, rotates by time slot) ===== */
+/* ===== Motivation card: new message every 3 hours (same message all 3 hours, rotates by time slot) + a button to get a new one any time ===== */
 (function(){
-var EV=6*3600*1000;
+var EV=3*3600*1000;
 var Q=[
 ['🔥','Start now. Even 20 focused minutes today will put you ahead of yesterday.','अभी शुरू करो। आज के सिर्फ़ 20 मिनट का पक्का फोकस भी तुम्हें कल से आगे ले जाएगा।','Open one chapter. Finish one topic.','एक चैप्टर खोलो, एक टॉपिक पूरा करो।'],
 ['🚀','Every topper was once a beginner who refused to quit.','हर टॉपर कभी शुरुआत करने वाला ही था, जिसने हार नहीं मानी।','Revise yesterday’s lesson for 15 minutes.','कल का पाठ 15 मिनट दोहराओ।'],
@@ -941,16 +941,36 @@ var Q=[
 ['🧠','You do not need to be perfect. You just need to be consistent.','तुम्हें परफ़ेक्ट होना ज़रूरी नहीं। बस रोज़ लगातार लगे रहना ज़रूरी है।','Study at the same time today, no excuses.','आज तय समय पर ही पढ़ो, कोई बहाना नहीं।'],
 ['🌈','One doubt cleared today is one mark gained tomorrow. Ask your teacher.','आज एक डाउट साफ़ हुआ, तो कल एक नंबर पक्का। अपने टीचर से पूछो।','Note down 1 doubt and ask it in class.','एक डाउट लिखो और क्लास में पूछो।'],
 ['⚡','Put the phone down. Pick the pen up. Your future is waiting.','फ़ोन रखो, कलम उठाओ। तुम्हारा भविष्य इंतज़ार कर रहा है।','Keep your phone away for 30 minutes.','30 मिनट फ़ोन दूर रखो।'],
-['🌙','Finish today strong. Tomorrow’s you will say thank you.','आज की ज़िम्मेदारी दमदार तरीके से पूरी करो। कल का तुम शुक्रिया कहेगा।','Read today’s notes once before sleeping.','सोने से पहले आज के नोट्स एक बार पढ़ो।']
+['🌙','Finish today strong. Tomorrow’s you will say thank you.','आज की ज़िम्मेदारी दमदार तरीके से पूरी करो। कल का तुम शुक्रिया कहेगा।','Read today’s notes once before sleeping.','सोने से पहले आज के नोट्स एक बार पढ़ो।'],
+['🌅','A new day, a new chance. Win the first hour and the whole day follows.','नया दिन, नया मौका। पहला घंटा जीत लो, पूरा दिन तुम्हारा होगा।','Study your most important topic first thing.','सबसे ज़रूरी टॉपिक सबसे पहले पढ़ो।'],
+['🔥','Hard work stays silent, but one day your result will speak for you.','मेहनत चुपचाप होती है, पर एक दिन तुम्हारा रिज़ल्ट बोलेगा।','Complete one full practice paper section.','एक पूरे प्रैक्टिस पेपर का सेक्शन पूरा करो।'],
+['🧗','Climbing is tiring only until you look back and see how high you are.','चढ़ाई तभी थकाती है जब तक पीछे मुड़कर नहीं देखते कि कितना ऊपर आ गए।','List 3 things you learned this week.','इस हफ़्ते सीखी हुई 3 बातें लिखो।'],
+['🛡️','Failure is not the end. Giving up is. Get up and try once more.','असफलता अंत नहीं है, हार मान लेना अंत है। उठो और एक बार और कोशिश करो।','Redo the question you got wrong last time.','पिछली बार जो सवाल गलत हुआ उसे दोबारा हल करो।'],
+['🕰️','One hour of focus today is worth ten hours of distraction.','आज का एक घंटा फोकस, दस घंटे की भटकन से कीमती है।','Study 45 minutes without any break or phone.','45 मिनट बिना ब्रेक और फ़ोन के पढ़ो।'],
+['🌱','You are not behind. You are building. Keep going at your own pace.','तुम पीछे नहीं हो, तुम बन रहे हो। अपनी रफ़्तार से चलते रहो।','Make a small timetable for tomorrow.','कल के लिए छोटा टाइम-टेबल बनाओ।'],
+['🏅','Winners do daily what others do only when they feel like it.','जीतने वाले रोज़ वही करते हैं जो बाकी सिर्फ़ मन होने पर करते हैं।','Do your study session even if you feel lazy.','आलस हो तब भी आज की पढ़ाई पूरी करो।'],
+['🎓','Someday you will hold the result you are working for today. Make it proud.','एक दिन तुम्हारे हाथ में वही रिज़ल्ट होगा जिसके लिए आज मेहनत कर रहे हो। उसे गर्व वाला बनाओ।','Write your goal and stick it on your desk.','अपना लक्ष्य लिखकर टेबल पर चिपकाओ।'],
+['💡','Do not wish it were easier. Wish you were stronger and study more.','यह मत चाहो कि राह आसान हो, यह चाहो कि तुम और मज़बूत बनो।','Pick the topic you avoid and study it today.','जिस टॉपिक से बचते हो आज वही पढ़ो।'],
+['🧘','Calm mind, sharp focus. Breathe, sit down, and begin.','शांत मन, तेज़ फोकस। गहरी साँस लो, बैठो और शुरू करो।','Take 5 deep breaths, then study 20 minutes.','5 गहरी साँसें लो, फिर 20 मिनट पढ़ो।'],
+['📝','What you write once you remember longer. Make notes of what you learn.','जो एक बार लिख लेते हो, वह ज़्यादा समय याद रहता है। पढ़ी हुई चीज़ों के नोट्स बनाओ।','Write short notes of today’s lesson.','आज के पाठ के छोटे नोट्स बनाओ।'],
+['🌠','Stars shine brightest in the darkest night. Your hard days build your shine.','तारे सबसे अँधेरी रात में सबसे ज़्यादा चमकते हैं। तुम्हारे मुश्किल दिन ही तुम्हारी चमक बनाते हैं।','Finish one pending task you kept delaying.','जो एक काम टालते आ रहे हो उसे पूरा करो।'],
+['🤝','Your teachers believe in you. Now it is your turn to believe in yourself.','तुम्हारे टीचर तुम पर भरोसा करते हैं। अब तुम्हारी बारी है खुद पर भरोसा करने की।','Ask your teacher one question today.','आज अपने टीचर से एक सवाल पूछो।'],
+['⏳','Ten minutes of revision every day beats a night of cramming.','हर दिन 10 मिनट रिविज़न, पूरी रात के रट्टे से बेहतर है।','Quick revision of the last 3 topics.','पिछले 3 टॉपिक्स का तेज़ रिविज़न करो।'],
+['🦁','Be fearless in front of the paper. You have prepared more than you think.','पेपर के सामने निडर रहो। तुमने सोच से ज़्यादा तैयारी की है।','Solve a timed mock test of 15 questions.','15 सवालों का टाइमर वाला मॉक टेस्ट दो।'],
+['🌻','Today’s effort is a seed. Water it daily and watch your success grow.','आज की मेहनत एक बीज है। रोज़ पानी दो और अपनी सफलता को उगते देखो।','Study one subject you have ignored lately.','जिस विषय को हाल में छोड़ रखा है उसे पढ़ो।'],
+['🔑','Consistency is the key that opens every locked door of success.','निरंतरता वह चाबी है जो सफलता का हर बंद दरवाज़ा खोलती है।','Mark today as done after your study goal.','पढ़ाई का लक्ष्य पूरा करके आज को “हो गया” करो।'],
+['🚩','Do not compare your chapter 1 with someone else’s chapter 20.','अपने पहले अध्याय की तुलना किसी के बीसवें अध्याय से मत करो।','Beat your own score from last week.','पिछले हफ़्ते के अपने स्कोर को हराओ।']
 ];
 var el=function(i){return document.getElementById(i)};
-var last='';
+var last='',MN='rc_motman',nb=null;
 function lang(){try{return curLang==='hi'?'hi':'en'}catch(e){return 'en'}}
 function slotNow(){var n=Date.now()-new Date().getTimezoneOffset()*60000;return Math.floor(n/EV)}
+function man(){try{var o=window.__mtvMem||JSON.parse(localStorage.getItem(MN)||'null');return o&&o.slot===slotNow()&&o.i>=0&&o.i<Q.length?o.i:-1}catch(e){return -1}}
+function curIdx(){var m=man();if(m>=0)return m;var sl=slotNow();return ((sl%Q.length)+Q.length)%Q.length}
 function render(){
  try{
   var box=el('mtv');if(!box)return;
-  var sl=slotNow(),key=String(sl),q=Q[((sl%Q.length)+Q.length)%Q.length];
+  var sl=slotNow(),idx=curIdx(),key=sl+':'+idx,q=Q[idx];
   if(key!==last){
    last=key;
    el('mtvE').textContent=q[0];
@@ -960,8 +980,21 @@ function render(){
    box.classList.remove('mtv-new');void box.offsetWidth;box.classList.add('mtv-new');
   }
   el('mtvM').textContent=lang()==='hi'?('🎯 मिशन: '+q[4]):('🎯 Mission: '+q[3]);
+  if(nb)nb.textContent='🔄 '+(lang()==='hi'?'नया':'New');
  }catch(e){}
 }
+function newOne(){
+ var c=curIdx(),i=c;
+ if(Q.length>1){while(i===c)i=Math.floor(Math.random()*Q.length)}
+ try{localStorage.setItem(MN,JSON.stringify({slot:slotNow(),i:i}))}catch(e){}window.__mtvMem={slot:slotNow(),i:i};
+ render();
+}
+(function(){
+ var top=document.querySelector('#mtv .mtv-top');if(!top)return;
+ nb=document.createElement('button');nb.type='button';nb.id='mtvNew';nb.className='mtv-ai';nb.setAttribute('aria-label','New motivation');
+ nb.onclick=function(e){e.stopPropagation();newOne()};
+ top.appendChild(nb);
+})();
 render();
 setInterval(render,30000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)render()});
@@ -1324,7 +1357,7 @@ st2.textContent='.aq-lb{margin-top:12px;font-size:.8rem;font-weight:700;color:va
 document.head.appendChild(st2);
 
 /* ---------- 1) AI motivation on the home card ---------- */
-var EV=6*3600*1000,MK='rc_aimot',applying=false,mobs=null,mbusy=false,failAt=0,mbtn=null;
+var EV=3*3600*1000,MK='rc_aimot',applying=false,mobs=null,mbusy=false,failAt=0,mbtn=null;
 function slot(){var n=Date.now()-new Date().getTimezoneOffset()*60000;return Math.floor(n/EV)}
 function rd(){try{return JSON.parse(localStorage.getItem(MK)||'null')}catch(e){return null}}
 function wr(o){try{localStorage.setItem(MK,JSON.stringify(o))}catch(e){}}
@@ -1582,7 +1615,8 @@ function build(askSubj){
 
 function sync(){
  var q=!!cfgOf('q');boxes.forEach(function(b){b.style.display=q?'':'none'});
- if(mbtn)mbtn.style.display=cfgOf('m')?'':'none'
+ if(mbtn)mbtn.style.display=cfgOf('m')?'':'none';
+ var nbb=$('mtvNew');if(nbb)nbb.style.display=cfgOf('m')?'none':''
 }
 var tries=0;(function wait(){
  if(window.firebase&&firebase.apps&&firebase.apps.length){
