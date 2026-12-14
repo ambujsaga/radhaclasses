@@ -1315,6 +1315,13 @@ st.textContent='.mtv-ai{margin-left:auto;background:rgba(255,255,255,.2);border:
 '.aq-q{font-weight:700;line-height:1.45;margin-top:8px;overflow-wrap:anywhere}.aq-opt{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer;overflow-wrap:anywhere}'+
 '.aq-opt.ok{background:#1f7a5c;color:#fff;border-color:#1f7a5c}.aq-opt.bad{background:#c0392b;color:#fff;border-color:#c0392b}.aq-ex{margin-top:10px;font-size:.88rem;color:var(--mute);overflow-wrap:anywhere}.aq-err{margin-top:8px;font-size:.85rem;color:#c0392b}.aq-wr{margin-top:10px;font-size:.88rem;overflow-wrap:anywhere}';
 document.head.appendChild(st);
+var st2=document.createElement('style');
+st2.textContent='.aq-lb{margin-top:12px;font-size:.8rem;font-weight:700;color:var(--mute)}.aq-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 0}.aq .chip.on{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}'+
+'.aq-qh{margin-top:4px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere}.aq-oh{display:block;font-size:.88rem;opacity:.85;margin-top:2px}.aq-ex{white-space:pre-line}.aq-opt:disabled{cursor:default}'+
+'.aq .btn.aq-ghost{background:transparent;color:var(--brand);border:1px solid var(--line)}.aq-mini{font:inherit;font-size:.8rem;font-weight:600;color:var(--brand);background:transparent;border:1px solid var(--line);border-radius:99px;padding:4px 11px;cursor:pointer}'+
+'.aq-h{display:flex;gap:8px;align-items:center;margin-top:8px}.aq-hm{flex:1;min-width:0;text-align:left;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;position:relative;padding-right:92px}.aq-hm b{overflow-wrap:anywhere}.aq-hm small{color:var(--mute)}.aq-hs{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-weight:700;font-size:.85rem}'+
+'.aq-rv{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}.aq-rv .aq-top{font-weight:700}';
+document.head.appendChild(st2);
 
 /* ---------- 1) AI motivation on the home card ---------- */
 var EV=6*3600*1000,MK='rc_aimot',applying=false,mobs=null,mbusy=false,failAt=0,mbtn=null;
@@ -1366,7 +1373,9 @@ function norm(x){
  var a=x.a!=null?x.a:(x.answer!=null?x.answer:x.correct);
  if(typeof a==='string'){var m=a.trim();if(/^[A-Da-d]$/.test(m))a='ABCD'.indexOf(m.toUpperCase());else if(/^[0-3]$/.test(m))a=+m;else{a=o.findIndex(function(s){return s.toLowerCase()===m.toLowerCase()})}}
  a=+a;if(!(a>=0&&a<=3)||a!==Math.floor(a))return null;
- return {q:q,o:o,a:a,e:cut(x.e||x.explanation||'',220)}
+ var oh=x.oh||x.options_hi;
+ if(Array.isArray(oh)&&oh.length===4){oh=oh.map(function(v){return cut(typeof v==='string'?v:(v&&v.text)||String(v),160).replace(/^\(?[A-Da-d][\).:\-]\s+/,'')});if(oh.some(function(s){return !s}))oh=null}else oh=null;
+ return {q:q,o:o,a:a,e:cut(x.e||x.explanation||'',220),qh:cut(x.qh||x.q_hi||'',300),oh:oh,eh:cut(x.eh||x.explanation_hi||'',220)}
 }
 function parseQ(t){
  var arr=[],a=t.indexOf('['),b=t.lastIndexOf(']');
@@ -1376,67 +1385,131 @@ function parseQ(t){
  if(!arr.length&&a>=0){var parts=t.slice(a+1).split(/\}\s*,\s*\{/);parts.forEach(function(p,i){p=(i?'{':'')+p;if(i<parts.length-1)p+='}';p=p.trim();if(p[0]!=='{')return;if(p[p.length-1]!=='}')return;try{arr.push(JSON.parse(p))}catch(e){}})}
  return arr.map(norm).filter(Boolean)
 }
-async function makeMCQ(sub,topic){
+async function makeMCQ(sub,topic,lang,N){
+ N=N||20;lang=(lang==='hi'||lang==='both')?lang:'en';
  var cfg=cfgOf('q');if(!cfg)throw new Error('off');
- var got=[],seen={},tries=0,extra=AI.qextra?(' Extra instructions from the institute: '+cut(AI.qextra,600)):'';
- while(got.length<20&&tries<3){
-  tries++;var need=20-got.length;
+ var got=[],seen={},tries=0,maxTries=lang==='both'?6:3,per=lang==='both'?10:N,extra=AI.qextra?(' Extra instructions from the institute: '+cut(AI.qextra,600)):'';
+ var need0=Math.min(5,N);
+ while(got.length<N&&tries<maxTries){
+  tries++;var need=Math.min(N-got.length,per);
   var avoid=got.length?(' Do not repeat these questions: '+got.map(function(q){return cut(q.q,60)}).join(' | ')+'.'):'';
+  var ltxt=lang==='both'?'BOTH English and Hindi (Devanagari, keep common technical terms in English): every question must be given in English and also in Hindi':(lang==='hi'?'Hindi (Devanagari), keep common technical terms in English':'simple English');
+  var fmt=lang==='both'?'[{"q":"English question","o":["English option A","English option B","English option C","English option D"],"qh":"Hindi question","oh":["Hindi option A","Hindi option B","Hindi option C","Hindi option D"],"a":0,"e":"short English explanation","eh":"short Hindi explanation"}] where the Hindi options must be in the same order as the English options and "a" is the index (0 to 3) of the correct option':'[{"q":"question","o":["option A","option B","option C","option D"],"a":0,"e":"short explanation"}] where "a" is the index (0 to 3) of the correct option';
   var msgs=[{role:'system',content:'You are an exam-paper setter for an Indian coaching institute. You write accurate multiple-choice questions with exactly one correct answer. You reply with JSON only.'},
-   {role:'user',content:'Create '+need+' multiple-choice questions on the subject "'+sub+'"'+(topic?(' (topic: "'+topic+'")'):'')+'. Language: '+(hi()?'Hindi (Devanagari), keep common technical terms in English':'simple English')+'. Level: school students and beginner competitive exams. Each question has exactly 4 options and exactly one correct option; spread the correct option across A, B, C and D. Add a one-line explanation (max 20 words).'+extra+avoid+' Return ONLY a JSON array, no markdown and no text before or after: [{"q":"question","o":["option A","option B","option C","option D"],"a":0,"e":"short explanation"}] where "a" is the index (0 to 3) of the correct option.'}];
+   {role:'user',content:'Create '+need+' multiple-choice questions on the subject "'+sub+'"'+(topic?(' (topic: "'+topic+'")'):'')+'. Language: '+ltxt+'. Level: school students and beginner competitive exams. Each question has exactly 4 options and exactly one correct option; spread the correct option across A, B, C and D. Add a one-line explanation (max 20 words).'+extra+avoid+' Return ONLY a JSON array, no markdown and no text before or after: '+fmt+'.'}];
   try{
-   var txt=await chat(cfg,msgs,need>10?5200:3200,0.6,90000);
-   parseQ(txt).forEach(function(q){var k=q.q.toLowerCase().slice(0,80);if(!seen[k]&&got.length<20){seen[k]=1;got.push(q)}})
-  }catch(e){if(got.length<5)throw e;break}
+   var txt=await chat(cfg,msgs,(lang==='both'||need>10)?5200:3200,0.6,90000);
+   parseQ(txt).forEach(function(q){
+    if(lang==='both'&&(!q.qh||!q.oh))return;
+    var k=q.q.toLowerCase().slice(0,80);if(!seen[k]&&got.length<N){seen[k]=1;got.push(q)}
+   })
+  }catch(e){if(got.length<need0)throw e;break}
  }
- if(got.length<5)throw new Error('few');
+ if(got.length<need0)throw new Error('few');
  return got
 }
 var boxes=[];
+/* subject -> popular topics [English value, Hindi label] */
+var TOPICS={
+ 'Maths':[['Percentage','प्रतिशत'],['Algebra','बीजगणित'],['Geometry','ज्यामिति'],['Profit and Loss','लाभ और हानि'],['Simple Interest','साधारण ब्याज'],['Time and Work','समय और कार्य'],['Average','औसत']],
+ 'English':[['Tenses','काल'],['Vocabulary','शब्दावली'],['Synonyms and Antonyms','पर्यायवाची और विलोम'],['Error Spotting','त्रुटि पहचान'],['Fill in the Blanks','रिक्त स्थान'],['Reading Comprehension','गद्यांश']],
+ 'Science':[['Physics','भौतिकी'],['Chemistry','रसायन'],['Biology','जीव विज्ञान'],['Human Body','मानव शरीर'],['Environment','पर्यावरण']],
+ 'Chemistry':[['Atoms and Molecules','परमाणु और अणु'],['Acids, Bases and Salts','अम्ल, क्षार और लवण'],['Periodic Table','आवर्त सारणी'],['Chemical Reactions','रासायनिक अभिक्रियाएँ'],['Metals and Non-metals','धातु और अधातु']],
+ 'Biology':[['Cell','कोशिका'],['Human Body','मानव शरीर'],['Plants','पौधे'],['Diseases','रोग'],['Nutrition','पोषण'],['Genetics','आनुवंशिकी']],
+ 'History':[['Ancient India','प्राचीन भारत'],['Medieval India','मध्यकालीन भारत'],['Modern India','आधुनिक भारत'],['Freedom Struggle','स्वतंत्रता संग्राम'],['World History','विश्व इतिहास']],
+ 'Geography':[['Indian Geography','भारत का भूगोल'],['Rivers','नदियाँ'],['Climate','जलवायु'],['States and Capitals','राज्य और राजधानियाँ'],['World Geography','विश्व भूगोल']],
+ 'Physics':[['Motion and Force','गति और बल'],['Work, Energy and Power','कार्य, ऊर्जा और शक्ति'],['Light','प्रकाश'],['Electricity','विद्युत'],['Sound','ध्वनि'],['Heat','ऊष्मा']],
+ 'Reasoning':[['Series','श्रृंखला'],['Analogy','सादृश्य'],['Coding-Decoding','कोडिंग-डिकोडिंग'],['Blood Relations','रक्त संबंध'],['Direction Sense','दिशा ज्ञान'],['Syllogism','न्याय निगमन']],
+ 'General Knowledge':[['Current Affairs','करंट अफेयर्स'],['History','इतिहास'],['Geography','भूगोल'],['Sports','खेल'],['Awards','पुरस्कार'],['Static GK','स्टैटिक GK']],
+ 'Indian Polity':[['Constitution','संविधान'],['Fundamental Rights','मौलिक अधिकार'],['Parliament','संसद'],['President and Prime Minister','राष्ट्रपति और प्रधानमंत्री'],['Judiciary','न्यायपालिका'],['Constitutional Amendments','संविधान संशोधन']]
+};
+var DEFSUBJ=['Maths','English','Science','Physics','Chemistry','Biology','Reasoning','General Knowledge','Indian Polity','History','Geography'];
+var LNAME={en:['English','अंग्रेज़ी'],hi:['Hindi','हिन्दी'],both:['English + Hindi','English + हिन्दी']};
+/* ---------- round history (saved on this phone) ---------- */
+var HK='rc_mcq_hist',LQ='rc_mcq_lang',HMAX=30;
+function hload(){try{var a=JSON.parse(localStorage.getItem(HK)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
+function hsave(a){while(a.length){try{localStorage.setItem(HK,JSON.stringify(a));return true}catch(e){a.pop()}}try{localStorage.removeItem(HK)}catch(e){}return false}
+function hadd(r){var a=hload();a.unshift(r);if(a.length>HMAX)a.length=HMAX;hsave(a)}
+function langPref(){try{var v=localStorage.getItem(LQ);if(v==='en'||v==='hi'||v==='both')return v}catch(e){}return hi()?'hi':'en'}
+var SUBHI={'Chemistry':'रसायन विज्ञान','Biology':'जीव विज्ञान','History':'इतिहास','Geography':'भूगोल'};
+function subLabel(n){try{if(hi()){if(typeof H!=='undefined'&&H[n])return H[n];if(SUBHI[n])return SUBHI[n]}}catch(e){}return n}
+function subjectEng(t){try{if(typeof TS!=='undefined')for(var i=0;i<TS.length;i++){var n=TS[i][0];if(n===t||(typeof H!=='undefined'&&H[n]===t))return n}}catch(e){}return t}
+function fmtDate(ts){try{return new Date(ts).toLocaleString(hi()?'hi-IN':'en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return ''}}
+function LL(lang,en,h){return lang==='hi'?h:(lang==='both'?en+' / '+h:en)}
+function qHead(box,q,lang){box.appendChild(el('div','aq-q nolang',q.q));if(lang==='both'&&q.qh)box.appendChild(el('div','aq-qh nolang',q.qh))}
+function optBtn(q,k,lang){var b=el('button','aq-opt nolang');b.type='button';b.appendChild(el('span','','ABCD'.charAt(k)+'. '+q.o[k]));if(lang==='both'&&q.oh)b.appendChild(el('span','aq-oh',q.oh[k]));return b}
+function expl(q,lang){var s=q.e||'';if(lang==='both'&&q.eh)s+=(s?'\n':'')+q.eh;return s}
 function build(askSubj){
- var box=el('div','card aq'),S={qs:[],i:0,score:0,wrong:[],busy:false,forSub:'',sub:'',topic:''};
+ var box=el('div','card aq'),S={qs:[],i:0,score:0,wrong:[],picks:[],saved:false,busy:false,forSub:'',sub:askSubj?'Maths':'',custom:'',topic:'',lang:langPref(),n:20,subEng:'',topicUsed:''};
  box.style.display='none';
  function clear(){box.innerHTML=''}
  function subjectNow(){var e=$('tsn');return e?e.textContent.trim():''}
+ function chips(par,items,isOn,onPick){
+  var w=el('div','aq-chips');
+  items.forEach(function(it){var c=el('button','chip aq-chip'+(isOn(it)?' on':''),it.label);c.type='button';c.onclick=function(){onPick(it);Array.prototype.forEach.call(w.children,function(x,j){x.classList.toggle('on',isOn(items[j]))})};w.appendChild(c)});
+  par.appendChild(w);return w
+ }
  function start(err){
-  clear();
-  box.appendChild(el('b','',T('✨ AI practice: 20 MCQs','✨ AI प्रैक्टिस: 20 MCQ')));
-  box.appendChild(el('div','sub',askSubj?T('Type a subject and get 20 fresh multiple-choice questions.','विषय लिखें और 20 नए MCQ पाएँ।'):T('Get 20 fresh multiple-choice questions on this subject.','इस विषय के 20 नए MCQ पाएँ।')));
-  var si=null;
-  if(askSubj){si=el('input');si.type='text';si.maxLength=60;si.placeholder=T('Subject (e.g. Maths)','विषय (जैसे गणित)');si.value=S.sub||'';box.appendChild(si)}
-  var ti=el('input');ti.type='text';ti.maxLength=80;ti.placeholder=T('Topic / chapter (optional)','टॉपिक / चैप्टर (वैकल्पिक)');ti.value=S.topic||'';box.appendChild(ti);
-  var b=el('button','btn',T('Generate 20 MCQs','20 MCQ बनाएँ'));b.type='button';box.appendChild(b);
+  clear();S.view='start';if(!askSubj)S.drawn=subjectNow();
+  box.appendChild(el('b','',T('✨ AI practice MCQs','✨ AI प्रैक्टिस MCQ')));
+  box.appendChild(el('div','sub',askSubj?T('Pick a subject, topic and language and get fresh multiple-choice questions.','विषय, टॉपिक और भाषा चुनें और नए MCQ पाएँ।'):T('Pick a topic and language and get fresh multiple-choice questions on this subject.','टॉपिक और भाषा चुनें और इस विषय के नए MCQ पाएँ।')));
+  var si=null,ti,topicBox=el('div','');
+  function curEng(){return askSubj?(S.sub==='Other'?'':S.sub):subjectEng(subjectNow())}
+  function fillTopics(){
+   topicBox.innerHTML='';var tp=TOPICS[curEng()]||[];if(!tp.length)return;
+   topicBox.appendChild(el('div','aq-lb',T('Topic','टॉपिक')));
+   chips(topicBox,tp.map(function(t){return{v:t[0],label:hi()?t[1]:t[0]}}),function(it){return S.topic===it.v},function(it){S.topic=(S.topic===it.v?'':it.v);ti.value=S.topic})
+  }
+  if(askSubj){
+   box.appendChild(el('div','aq-lb',T('Subject','विषय')));
+   var names=[];DEFSUBJ.concat(typeof TS!=='undefined'?TS.map(function(s){return s[0]}):[]).forEach(function(n){if(n&&n!=='Other'&&names.indexOf(n)<0)names.push(n)});names.push('Other');
+   chips(box,names.map(function(n){return{v:n,label:n==='Other'?T('Other','अन्य'):subLabel(n)}}),function(it){return S.sub===it.v},function(it){
+    S.topic='';S.sub=it.v;if(si){si.style.display=S.sub==='Other'?'':'none';if(S.sub==='Other')si.focus()}if(ti)ti.value='';fillTopics()
+   });
+   si=el('input');si.type='text';si.maxLength=60;si.placeholder=T('Subject (e.g. Chemistry)','विषय (जैसे रसायन)');si.value=S.custom||'';si.style.display=S.sub==='Other'?'':'none';si.oninput=function(){S.custom=si.value};box.appendChild(si)
+  }
+  box.appendChild(topicBox);
+  ti=el('input');ti.type='text';ti.maxLength=80;ti.placeholder=T('Topic / chapter (optional)','टॉपिक / चैप्टर (वैकल्पिक)');ti.value=S.topic||'';ti.oninput=function(){S.topic=ti.value.trim();Array.prototype.forEach.call(topicBox.querySelectorAll('.aq-chip'),function(c){c.classList.remove('on')})};box.appendChild(ti);
+  fillTopics();
+  box.appendChild(el('div','aq-lb',T('Number of questions','सवालों की संख्या')));
+  var b;
+  chips(box,[10,20].map(function(n){return{v:n,label:String(n)}}),function(it){return S.n===it.v},function(it){S.n=it.v;if(b&&!S.busy)b.textContent=T('Generate '+S.n+' MCQs',S.n+' MCQ बनाएँ')});
+  box.appendChild(el('div','aq-lb',T('Question language','सवालों की भाषा')));
+  chips(box,['en','hi','both'].map(function(k){return{v:k,label:T(LNAME[k][0],LNAME[k][1])}}),function(it){return S.lang===it.v},function(it){S.lang=it.v;try{localStorage.setItem(LQ,S.lang)}catch(e){}});
+  b=el('button','btn',T('Generate '+S.n+' MCQs',S.n+' MCQ बनाएँ'));b.type='button';box.appendChild(b);
   var er=el('div','aq-err',err||'');box.appendChild(er);
+  var hn=hload().length,hb=el('button','btn aq-ghost',T('📜 Round history','📜 राउंड हिस्ट्री')+(hn?' ('+hn+')':''));hb.type='button';hb.onclick=function(){if(!S.busy)histView(false)};box.appendChild(hb);
   b.onclick=function(){
    if(S.busy)return;
-   var s=askSubj?si.value.trim():subjectNow();
-   if(!s){er.textContent=T('Enter a subject first.','पहले विषय लिखें।');return}
-   S.topic=ti.value.trim();if(askSubj)S.sub=s;
-   S.busy=true;b.disabled=true;b.textContent=T('Writing your questions… this can take up to a minute','सवाल बन रहे हैं… 1 मिनट तक लग सकता है');er.textContent='';
-   makeMCQ(s,S.topic).then(function(qs){
+   var s=askSubj?(S.sub==='Other'?S.custom.trim():S.sub):subjectNow();
+   if(!s){er.textContent=T('Choose or enter a subject first.','पहले विषय चुनें या लिखें।');return}
+   S.topic=ti.value.trim();
+   S.busy=true;b.disabled=true;hb.disabled=true;b.textContent=T('Writing your questions… this can take up to a minute','सवाल बन रहे हैं… 1 मिनट तक लग सकता है');er.textContent='';
+   var subEng=askSubj?s:subjectEng(s),lang=S.lang,n=S.n,topic=S.topic;
+   makeMCQ(subEng,topic,lang,n).then(function(qs){
     S.busy=false;
     if(!askSubj&&subjectNow()!==s){start();return}
-    S.qs=qs;S.i=0;S.score=0;S.wrong=[];S.forSub=s;showQ()
+    S.qs=qs;S.i=0;S.score=0;S.wrong=[];S.picks=[];S.saved=false;S.forSub=s;S.subEng=subEng;S.topicUsed=topic;S.runLang=lang;showQ()
    }).catch(function(){S.busy=false;start(T('Could not make the questions right now. Please try again in a moment.','अभी सवाल नहीं बन पाए। कृपया थोड़ी देर बाद फिर कोशिश करें।'))})
   }
  }
  function showQ(){
-  clear();var n=S.qs.length,q=S.qs[S.i],ans=false;
-  var tp=el('div','aq-top'),sc=el('span','',T('Score ','स्कोर ')+S.score);
-  tp.appendChild(el('span','',T('Question ','प्रश्न ')+(S.i+1)+' / '+n));tp.appendChild(sc);box.appendChild(tp);
+  clear();S.view='q';var n=S.qs.length,q=S.qs[S.i],ans=false,lg=S.runLang;
+  var tp=el('div','aq-top'),sc=el('span','',LL(lg,'Score ','स्कोर ')+S.score);
+  tp.appendChild(el('span','',LL(lg,'Question ','प्रश्न ')+(S.i+1)+' / '+n));tp.appendChild(sc);box.appendChild(tp);
   var bar=el('div','aq-bar'),bi=el('i');bi.style.width=Math.round(S.i*100/n)+'%';bar.appendChild(bi);box.appendChild(bar);
-  box.appendChild(el('div','aq-q',q.q));
-  var ex=el('div','aq-ex');ex.style.display='none';
-  var nx=el('button','btn',S.i+1<n?T('Next question','अगला प्रश्न'):T('See result','रिज़ल्ट देखें'));nx.type='button';nx.style.display='none';
+  qHead(box,q,lg);
+  var ex=el('div','aq-ex nolang');ex.style.display='none';
+  var nx=el('button','btn',S.i+1<n?LL(lg,'Next question','अगला प्रश्न'):LL(lg,'See result','रिज़ल्ट देखें'));nx.type='button';nx.style.display='none';
   var btns=[];
   q.o.forEach(function(t,k){
-   var b=el('button','aq-opt','ABCD'.charAt(k)+'. '+t);b.type='button';btns.push(b);
+   var b=optBtn(q,k,lg);btns.push(b);
    b.onclick=function(){
-    if(ans)return;ans=true;
+    if(ans)return;ans=true;S.picks[S.i]=k;
     var right=k===q.a;
-    if(right){S.score++;sc.textContent=T('Score ','स्कोर ')+S.score}else S.wrong.push(q);
+    if(right){S.score++;sc.textContent=LL(lg,'Score ','स्कोर ')+S.score}else S.wrong.push(q);
     b.classList.add(right?'ok':'bad');btns[q.a].classList.add('ok');
-    ex.textContent=(right?T('Correct! ','सही! '):(T('Wrong. Correct answer: ','गलत। सही उत्तर: ')+'ABCD'.charAt(q.a)+'. '))+(q.e||'');
+    ex.textContent=(right?LL(lg,'Correct! ','सही! '):(LL(lg,'Wrong. Correct answer: ','गलत। सही उत्तर: ')+'ABCD'.charAt(q.a)+'. '))+(lg==='both'&&q.eh&&q.e?'\n'+q.e+'\n'+q.eh:(q.e||''));
     ex.style.display='';nx.style.display=''
    };
    box.appendChild(b)
@@ -1445,21 +1518,59 @@ function build(askSubj){
   nx.onclick=function(){if(S.i+1<n){S.i++;showQ()}else result()}
  }
  function result(){
-  clear();var n=S.qs.length,pc=Math.round(S.score*100/n);
-  box.appendChild(el('b','',T('Your result','आपका रिज़ल्ट')));
+  clear();S.view='r';var n=S.qs.length,pc=Math.round(S.score*100/n),lg=S.runLang;
+  if(!S.saved){S.saved=true;hadd({id:Date.now(),ts:Date.now(),sub:S.subEng,topic:S.topicUsed,lang:lg,n:n,score:S.score,qs:S.qs,picks:S.picks})}
+  box.appendChild(el('b','',LL(lg,'Your result','आपका रिज़ल्ट')));
   var big=el('div','aq-q',S.score+' / '+n+' ('+pc+'%)');big.style.fontSize='1.6rem';box.appendChild(big);
   box.appendChild(el('div','sub',pc>=80?T('Excellent! Keep it up. 🏆','शानदार! ऐसे ही लगे रहो। 🏆'):pc>=50?T('Good effort. Revise the missed topics and try again. 💪','अच्छा प्रयास। छूटे टॉपिक दोहराओ और फिर कोशिश करो। 💪'):T('Do not worry. Read the explanations and try again. 🌱','चिंता मत करो। एक्सप्लेनेशन पढ़ो और फिर कोशिश करो। 🌱')));
+  box.appendChild(el('div','sub nolang',S.subEng+(S.topicUsed?' · '+S.topicUsed:'')+' · '+LNAME[lg][0]));
   if(S.wrong.length){
    var w=el('div','aq-wr');w.appendChild(el('b','',T('Questions to revise','दोहराने वाले सवाल')));
-   S.wrong.forEach(function(q){var d=el('div','aq-ex',q.q+' → '+'ABCD'.charAt(q.a)+'. '+q.o[q.a]);w.appendChild(d)});box.appendChild(w)
+   S.wrong.forEach(function(q){var d=el('div','aq-ex nolang',q.q+' → '+'ABCD'.charAt(q.a)+'. '+q.o[q.a]+(lg==='both'&&q.qh&&q.oh?'\n'+q.qh+' → '+'ABCD'.charAt(q.a)+'. '+q.oh[q.a]:''));w.appendChild(d)});box.appendChild(w)
   }
-  var r1=el('button','btn',T('Try the same questions again','यही सवाल फिर से हल करें'));r1.type='button';r1.onclick=function(){S.i=0;S.score=0;S.wrong=[];showQ()};box.appendChild(r1);
-  var r2=el('button','btn',T('New 20 MCQs','नए 20 MCQ'));r2.type='button';r2.onclick=function(){S.qs=[];start()};box.appendChild(r2)
+  var r1=el('button','btn',T('Try the same questions again','यही सवाल फिर से हल करें'));r1.type='button';r1.onclick=function(){S.i=0;S.score=0;S.wrong=[];S.picks=[];S.saved=false;showQ()};box.appendChild(r1);
+  var r2=el('button','btn',T('New questions','नए सवाल'));r2.type='button';r2.onclick=function(){S.qs=[];start()};box.appendChild(r2);
+  var r3=el('button','btn aq-ghost',T('📜 Round history','📜 राउंड हिस्ट्री'));r3.type='button';r3.onclick=function(){histView(true)};box.appendChild(r3)
+ }
+ function histView(fr){
+  if(fr!==undefined)S.hfrom=!!fr;
+  clear();S.view='h';var a=hload();
+  var tp=el('div','aq-top');tp.appendChild(el('b','',T('📜 Round history','📜 राउंड हिस्ट्री')));
+  var bk=el('button','aq-mini',T('‹ Back','‹ वापस'));bk.type='button';bk.onclick=function(){S.hfrom&&S.qs.length?result():start()};tp.appendChild(bk);box.appendChild(tp);
+  if(!a.length){box.appendChild(el('div','sub',T('No rounds yet. Finish a round and it will be saved here.','अभी कोई राउंड नहीं। राउंड पूरा करते ही यहाँ सेव हो जाएगा।')));return}
+  a.forEach(function(r){
+   var row=el('div','aq-h'),m=el('button','aq-hm nolang');m.type='button';
+   m.appendChild(el('b','',r.sub+(r.topic?' · '+r.topic:'')));
+   m.appendChild(el('small','',fmtDate(r.ts)+' · '+LNAME[r.lang||'en'][hi()?1:0]+' · '+r.n+' Q'));
+   m.appendChild(el('span','aq-hs',r.score+'/'+r.n+' ('+Math.round(r.score*100/r.n)+'%)'));
+   m.onclick=function(){review(r)};row.appendChild(m);
+   var d=el('button','aq-mini',T('Delete','हटाएँ'));d.type='button';d.onclick=function(){var x=hload().filter(function(z){return z.id!==r.id});hsave(x);histView()};row.appendChild(d);
+   box.appendChild(row)
+  });
+  var c=el('button','btn aq-ghost',T('Clear all history','पूरी हिस्ट्री हटाएँ'));c.type='button';c.onclick=function(){if(window.confirm(T('Delete all saved rounds?','सभी सेव राउंड हटाएँ?'))){hsave([]);histView()}};box.appendChild(c)
+ }
+ function review(r){
+  clear();S.view='v';var lg=r.lang||'en';
+  var tp=el('div','aq-top');tp.appendChild(el('b','nolang',r.sub+(r.topic?' · '+r.topic:'')));
+  var bk=el('button','aq-mini',T('‹ Back','‹ वापस'));bk.type='button';bk.onclick=function(){histView()};tp.appendChild(bk);box.appendChild(tp);
+  box.appendChild(el('div','sub nolang',fmtDate(r.ts)+' · '+LNAME[lg][hi()?1:0]+' · '+T('Score ','स्कोर ')+r.score+'/'+r.n));
+  r.qs.forEach(function(q,qi){
+   var wrap=el('div','aq-rv');wrap.appendChild(el('div','aq-top',T('Question ','प्रश्न ')+(qi+1)));
+   qHead(wrap,q,lg);var p=r.picks?r.picks[qi]:undefined;
+   q.o.forEach(function(t,k){var b=optBtn(q,k,lg);b.disabled=true;if(k===q.a)b.classList.add('ok');else if(k===p)b.classList.add('bad');wrap.appendChild(b)});
+   var ex=expl(q,lg);var st=p===q.a?T('Correct! ','सही! '):(p==null?T('Skipped. ','छोड़ा गया। '):T('Wrong. ','गलत। '));
+   wrap.appendChild(el('div','aq-ex nolang',st+ex));box.appendChild(wrap)
+  });
+  if(askSubj||subjectEng(subjectNow())===r.sub){
+   var rt=el('button','btn',T('Practice these questions again','यही सवाल फिर से हल करें'));rt.type='button';
+   rt.onclick=function(){S.qs=r.qs;S.i=0;S.score=0;S.wrong=[];S.picks=[];S.saved=false;S.runLang=lg;S.subEng=r.sub;S.topicUsed=r.topic||'';S.forSub=askSubj?r.sub:subjectNow();showQ()};box.appendChild(rt)
+  }
  }
  start();
+ if(askSubj){var tp0=$('tests');if(tp0)new MutationObserver(function(){if(tp0.classList.contains('on')&&S.view==='start'&&!S.busy)start()}).observe(tp0,{attributes:true,attributeFilter:['class']})}
  if(!askSubj){
   var sp=$('tsub');
-  if(sp)new MutationObserver(function(){if(sp.classList.contains('on')&&S.qs.length&&!S.busy&&S.forSub!==subjectNow()){S.qs=[];start()}}).observe(sp,{attributes:true,attributeFilter:['class']})
+  if(sp)new MutationObserver(function(){if(sp.classList.contains('on')&&!S.busy&&(S.qs.length?S.forSub!==subjectNow():S.drawn!==subjectNow())){S.qs=[];S.forSub='';S.topic='';start()}}).observe(sp,{attributes:true,attributeFilter:['class']})
  }
  return box
 }
