@@ -1184,5 +1184,88 @@ var tries=0;
 }catch(e){}
 })();
 </script>
+<script>
+/* ===== AI Assistant (OpenRouter). Settings come from the admin panel (Realtime Database node "ai"). Without them the old basic answers still work. ===== */
+(function(){
+try{
+var AI={},COUR=[],CONT=[],TEA=[],SETT={},busy=false,DEF='https://openrouter.ai/api/v1/chat/completions';
+var oldAsk=window.ask;
+function lst(o){o=o||{};return Object.keys(o).map(function(k){return Object.assign({id:k},o[k])}).sort(function(a,b){return (+a.ts||0)-(+b.ts||0)})}
+function cfg(){return !AI.off&&!!(AI.key||AI.server)}
+function url(){var u=String(AI.server||DEF).trim().replace(/\/+$/,'');if(!/\/chat\/completions$/.test(u))u+='/chat/completions';return u}
+function models(v){var m=String(v||'').split(',').map(function(x){return x.trim()}).filter(Boolean);return m.length?m:['openrouter/free']}
+function cut(s,n){s=String(s==null?'':s).replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n)+'…':s}
+function t12(s){if(!s)return'';var p=String(s).split(':').map(Number);if(isNaN(p[0]))return s;return((p[0]%12)||12)+':'+String(p[1]||0).padStart(2,'0')+(p[0]>=12?' PM':' AM')}
+var TY={lecture:'Daily lectures',notes:'Study notes',homework:'Homework',papers:'Previous papers',books:'Books'};
+function know(){
+ var o=[],today=dayKey();
+ if(SETT.tagline)o.push('Tagline: '+cut(SETT.tagline,120));
+ if(SETT.vtitle||SETT.vsub)o.push('Institute address / visit us: '+cut((SETT.vtitle||'')+' '+(SETT.vsub||''),200));
+ o.push('');o.push('COURSES AVAILABLE IN THE APP:');
+ if(!COUR.length)o.push('(no course has been added yet)');
+ COUR.forEach(function(c){
+  var k=c.kind==='mentor'?'Free Mentorship page':c.kind==='batches'?'Special Batches page':'Course';
+  o.push('- '+cut(c.title,80)+(c.sub?' ('+cut(c.sub,100)+')':'')+' ['+k+']'+(c.price?' | Price: '+cut(c.price,80):' | Price: not listed')+(c.progress!==''&&c.progress!=null&&!isNaN(+c.progress)?' | Progress: '+c.progress+'%':''));
+  if(c.kind==='mentor'||c.kind==='batches')return;
+  Object.keys(TY).forEach(function(t){var L=CONT.filter(function(d){return d.type===t&&d.course===c.id});if(L.length)o.push('   '+TY[t]+': '+L.slice(0,8).map(function(d){return cut(d.title,50)}).join('; ')+(L.length>8?' (+'+(L.length-8)+' more)':''))})
+ });
+ var gen=[];Object.keys(TY).forEach(function(t){var L=CONT.filter(function(d){return d.type===t&&!d.course});if(L.length)gen.push(TY[t]+': '+L.slice(0,8).map(function(d){return cut(d.title,50)}).join('; '))});
+ if(gen.length){o.push('Content available in every course:');gen.forEach(function(x){o.push('   '+x)})}
+ var cl=CONT.filter(function(d){return d.type==='class'&&(!d.date||d.date===today)}).sort(function(a,b){return String(a.time||'')<String(b.time||'')?-1:1});
+ o.push('');o.push("TODAY'S CLASSES: "+(cl.length?cl.map(function(d){return cut(d.title,60)+' at '+t12(d.time)+(d.live?' (LIVE now)':'')}).join('; '):'none scheduled'));
+ var ts=CONT.filter(function(d){return d.type==='test'});
+ if(ts.length)o.push('TESTS: '+ts.slice(0,15).map(function(d){return cut(d.subject,30)+' - '+cut(d.title,40)+' ('+(d.status==='done'?'completed':'upcoming')+(d.sub?', '+cut(d.sub,40):'')+')'}).join('; '));
+ if(TEA.length)o.push('TEACHERS AND MENTORS: '+TEA.slice(0,15).map(function(d){return cut(d.title,40)+' ('+(d.group==='mentor'?'mentor':'teacher')+(d.sub?', '+cut(d.sub,40):'')+(d.phone?', phone '+cut(d.phone,20):'')+')'}).join('; '));
+ var nt=CONT.filter(function(d){return d.type==='notice'}).sort(function(a,b){return (+b.ts||0)-(+a.ts||0)}).slice(0,5);
+ if(nt.length)o.push('LATEST NOTICES: '+nt.map(function(d){return cut(d.title,60)+(d.sub?' - '+cut(d.sub,100):'')}).join(' | '));
+ if(AI.extra){o.push('');o.push('EXTRA INFORMATION FROM THE INSTITUTE (fees, timings, rules, offers):');o.push(cut(AI.extra,2000))}
+ return o.join('\n').slice(0,9000)
+}
+function sys(){
+ return 'You are the AI Assistant inside the "Radha Classes" student app. You have three jobs: (1) explain how to use the app; (2) tell students which courses are available, their prices, classes, tests, teachers and other institute details; (3) clear study doubts step by step in simple words, including doubts shown in a photo the student sends.\n'+
+ 'RULES: Reply in the same language the student writes in (Hindi, Hinglish or English). Keep answers short and easy to read on a phone. Use plain text only: no markdown symbols such as ** or ## or tables; use short lines or numbered steps. Write maths in plain text (x^2, sqrt(x), a/b). For courses, prices, fees, dates and timings use ONLY the DATA below. If something is not in the DATA, say you do not have that information and ask the student to contact the teacher or the institute; never guess a price or date. For study doubts, explain the idea first, then solve step by step, and end with a quick tip or a small practice question when useful. If a photo is unclear, ask for a clearer one. Be friendly and encouraging. If the question is unrelated to studies or the app, politely bring the student back to studies.\n\n'+
+ 'ABOUT THE APP: Home page shows the greeting, Today\'s classes, My courses (tap a course to open its lectures, notes, homework, previous papers and books), Our teachers, a photo gallery and Visit us. Some courses open a Free Mentorship page or a Special Batches page. The bottom bar has Home, Chat (group chat where students can message and send photos), More menu (My profile, Test series, Sarkari Result, Study planner, Settings), Tests, the bell for notifications, a focus timer and the AI button (this assistant). In the AI chat the student types a doubt, can attach a photo with the picture button, and can see old chats by day with the clock icon. Settings has options like language (Hindi/English), theme, text size and study goals, and a button to clear AI chat history.\n\n'+
+ 'DATA (live from the institute):\n'+know()
+}
+function hist(){var L=[];try{(load()[cur]||[]).slice(-8).forEach(function(x){var t=String(x.t||'').trim();if(!t&&x.img)t='[photo]';if(t)L.push({role:x.r==='me'?'user':'assistant',content:cut(t,800)})})}catch(e){}return L}
+function clean(s){return String(s||'').replace(/\*\*/g,'').replace(/^#{1,6}\s*/gm,'').replace(/<think>[\s\S]*?<\/think>/gi,'').trim()}
+async function call(msgs,list){
+ var last='';
+ for(var i=0;i<list.length;i++){
+  try{
+   var h={'Content-Type':'application/json'};if(AI.key)h.Authorization='Bearer '+AI.key;
+   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},45000);
+   var r=await fetch(url(),{method:'POST',headers:h,signal:ac.signal,body:JSON.stringify({model:list[i],messages:msgs,max_tokens:900,temperature:0.4})});clearTimeout(tm);
+   var j=await r.json().catch(function(){return{}});
+   if(r.ok){var c=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;if(Array.isArray(c))c=c.map(function(x){return x.text||''}).join('');c=clean(c);if(c)return c;last='empty'}
+   else last=(j.error&&j.error.message)||('error '+r.status)
+  }catch(e){last='network'}
+ }
+ throw new Error(last||'failed')
+}
+window.ask=function(t){
+ if(!cfg())return oldAsk?oldAsk(t):undefined;
+ t=String(t||'').trim();var im=pimg;if(!t&&!im)return;if(busy)return;busy=true;
+ var past=hist();push(t,1,im);setImg(null);q.value='';q.style.height='36px';
+ var wait=document.createElement('div');wait.className='m';wait.textContent='…';msgs.appendChild(wait);var mm=document.querySelector('main');mm.scrollTo({top:mm.scrollHeight,behavior:'smooth'});
+ var hasImg=!!im&&/^data:image\//i.test(im);
+ var user=hasImg?[{type:'text',text:t||'Please read this photo and explain / solve the doubt step by step.'},{type:'image_url',image_url:{url:im}}]:(t||'Hello');
+ var msgsArr=[{role:'system',content:sys()}].concat(past,[{role:'user',content:user}]);
+ call(msgsArr,models(hasImg?(AI.vmodel||AI.model):AI.model)).then(function(a){wait.remove();push(a,0)}).catch(function(){wait.remove();var r=KB.find(function(k){return k[0].test(t)});push(r?r[1]:(hasImg?'I could not read your photo right now. Please try again in a moment, or type your doubt in words.':'The AI assistant is busy right now. Please try again in a moment, or ask your teacher in Chat.'),0)}).then(function(){busy=false})
+};
+var tries=0;(function wait(){
+ if(window.firebase&&firebase.apps&&firebase.apps.length){
+  try{var r=firebase.database();
+   r.ref('ai').on('value',function(s){AI=s.val()||{}},function(){});
+   r.ref('courses').on('value',function(s){COUR=lst(s.val())},function(){});
+   r.ref('content').on('value',function(s){CONT=lst(s.val())},function(){});
+   r.ref('teachers').on('value',function(s){TEA=lst(s.val())},function(){});
+   r.ref('settings').on('value',function(s){SETT=s.val()||{}},function(){});
+  }catch(e){}
+ }else if(++tries<60)setTimeout(wait,500)
+})();
+}catch(e){}
+})();
+</script>
 </body>
 </html>
