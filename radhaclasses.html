@@ -1813,6 +1813,99 @@ dl.onclick=function(e){
  document.body.appendChild(a);a.click();a.remove();
  if(m)setTimeout(function(){URL.revokeObjectURL(url)},4000);
 };
+
+/* ===== Smart reactions: bubble ki width jitne chips, baaki +N aur popup. Purana code nahi badla. ===== */
+var PREV={},allOv=null,allKey='',basePaint=paint,baseDraw=drawG;
+var st2=document.createElement('style');
+st2.textContent='.grx button{transition:transform .15s,box-shadow .15s}.grx button:active{transform:scale(.9)}'+
+'.grx .rxmore{font-weight:800;background:var(--ink);color:var(--card);border-color:var(--ink)}'+
+'.grx [hidden]{display:none}.grx .rxnew{animation:rxin .4s cubic-bezier(.3,1.6,.5,1)}.grx .rxbump{animation:rxbump .4s}'+
+'.rxall{position:absolute;width:min(264px,calc(100% - 20px));max-height:60%;overflow-y:auto;box-sizing:border-box;padding:12px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);box-shadow:0 18px 44px rgba(0,0,0,.38);animation:rxup .28s cubic-bezier(.2,1.3,.4,1)}'+
+'.rxhd{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;font-weight:800;margin-bottom:10px}'+
+'.rxhd button{border:0;background:var(--line);color:var(--ink);width:28px;height:28px;border-radius:50%;cursor:pointer}'+
+'.rxtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}'+
+'.rxtile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;animation:rxin .35s cubic-bezier(.3,1.6,.5,1) backwards}'+
+'.rxtile span{font-size:1.5rem;line-height:1.2}.rxtile b{font-size:.75rem}.rxtile.mine{border-color:var(--sun);box-shadow:0 0 0 1px var(--sun)}'+
+'@keyframes rxin{from{opacity:0;transform:scale(.3)}}@keyframes rxbump{40%{transform:scale(1.3)}}@keyframes rxup{from{opacity:0;transform:translateY(12px) scale(.9)}}'+
+'@media (prefers-reduced-motion:reduce){.rxall,.rxtile,.grx button{animation:none!important;transition:none}}';
+document.head.appendChild(st2);
+
+function tally(x){
+ var all=reactions(x),c={},mine=myRx(x);
+ Object.keys(all).forEach(function(u){var e=String(all[u]).slice(0,16);c[e]=(c[e]||0)+1});
+ var keys=Object.keys(c).sort(function(a,b){return (b===mine)-(a===mine)||c[b]-c[a]});
+ return {c:c,keys:keys,mine:mine};
+}
+function fit(d){
+ var w=d.querySelector('.grx');if(!w||!d.clientWidth)return;
+ var more=w.querySelector('.rxmore'),chips=[].slice.call(w.querySelectorAll('button:not(.rxmore)'));
+ chips.forEach(function(b){b.hidden=false});more.hidden=true;
+ var max=d.clientWidth-16,i=chips.length-1,n=0;
+ if(w.offsetWidth<=max||i<1)return;
+ more.hidden=false;
+ do{chips[i].hidden=true;n+=+chips[i].dataset.n;more.textContent='+'+n;i--}while(i>0&&w.offsetWidth>max);
+ more.setAttribute('aria-label',n+' more reactions, sab dekhein');
+}
+var ro=window.ResizeObserver?new ResizeObserver(function(l){l.forEach(function(en){fit(en.target)})}):null;
+
+paint=function(d,x){
+ basePaint(d,x);
+ /* seen count ab sabhi users ko dikhega (owner wala basePaint pehle se lagata hai) */
+ var tm=d.querySelector('.gt');
+ if(!x.me&&x.id&&tm){
+  var sn=tm.querySelector('.gseen');
+  if(!sn){sn=document.createElement('span');sn.className='gseen';sn.title='Seen by';sn.innerHTML=EYE+'<b></b>';tm.insertBefore(sn,tm.firstChild)}
+  var cnt=Object.keys((META[x.id]&&META[x.id].s)||{}).filter(function(u){return u!==x.uid}).length;
+  sn.lastChild.textContent=cnt;sn.setAttribute('aria-label','Seen by '+cnt);
+ }
+ var k=keyOf(x),t=tally(x),old=PREV[k],w=d.querySelector('.grx');
+ PREV[k]=t.c;
+ if(allKey===k)fillAll();
+ if(!w)return;
+ w.textContent='';
+ t.keys.forEach(function(e){
+  var b=document.createElement('button');b.type='button';b.dataset.n=t.c[e];
+  b.className=(e===t.mine?'mine':'')+(old&&!old[e]?' rxnew':old&&old[e]!==t.c[e]?' rxbump':'');
+  b.textContent=e+(t.c[e]>1?' '+t.c[e]:'');
+  b.onclick=function(ev){ev.stopPropagation();setRx(x,e)};w.appendChild(b);
+ });
+ var m=document.createElement('button');m.type='button';m.className='rxmore';m.hidden=true;
+ m.onclick=function(ev){ev.stopPropagation();openAll(k)};w.appendChild(m);
+ if(ro)ro.observe(d);
+ if(d.isConnected)fit(d);else requestAnimationFrame(function(){fit(d)});
+};
+
+function killAll(){if(allOv){allOv.remove();allOv=null}allKey=''}
+function fillAll(){
+ var x=find(allKey);if(!x||!allOv)return killAll();
+ var t=tally(x);if(!t.keys.length)return killAll();
+ var total=t.keys.reduce(function(s,e){return s+t.c[e]},0);
+ allOv.querySelector('.rxhd b').textContent=total+(total>1?' reactions':' reaction');
+ var g=allOv.querySelector('.rxtiles');g.textContent='';
+ t.keys.forEach(function(e,i){
+  var b=document.createElement('button');b.type='button';b.className='rxtile'+(e===t.mine?' mine':'');
+  b.style.animationDelay=Math.min(i,12)*35+'ms';
+  var s=document.createElement('span'),n=document.createElement('b');s.textContent=e;n.textContent=t.c[e];
+  b.appendChild(s);b.appendChild(n);
+  b.onclick=function(){var m=find(allKey);killAll();if(m)setRx(m,e)};g.appendChild(b);
+ });
+}
+function openAll(k){
+ var x=find(k),d=el(k);if(!x||!d)return;
+ kill();killAll();allKey=k;
+ allOv=document.createElement('div');allOv.className='rxov nolang';
+ allOv.innerHTML='<div class="rxall" role="dialog" aria-label="All reactions"><div class="rxhd"><b></b><button type="button" aria-label="Close">✕</button></div><div class="rxtiles"></div></div>';
+ app.appendChild(allOv);fillAll();if(!allOv)return;
+ allOv.onclick=function(e){e.stopPropagation();if(e.target===allOv)killAll()};
+ allOv.querySelector('.rxhd button').onclick=killAll;
+ var p=allOv.firstChild,a=app.getBoundingClientRect(),b=d.getBoundingClientRect(),h=p.offsetHeight,wd=p.offsetWidth;
+ var top=b.top-a.top-h-8;if(top<10)top=b.bottom-a.top+20;
+ p.style.top=Math.max(10,Math.min(top,a.height-h-10))+'px';
+ p.style.left=Math.max(10,Math.min(x.me?b.right-a.left-wd:b.left-a.left,a.width-wd-10))+'px';
+}
+drawG=function(){baseDraw();if(allKey&&!find(allKey))killAll()};
+document.addEventListener('keydown',function(e){if(e.key==='Escape')killAll()});
+[].forEach.call(document.querySelectorAll('#gback,nav button'),function(b){b.addEventListener('click',killAll)});
 }catch(e){console.error(e)}
 })();
 </script>
