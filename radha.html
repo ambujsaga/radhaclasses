@@ -108,7 +108,7 @@ const TYPES={
   {k:'vmodel',l:'Model for photo doubts (optional)',t:'text',ph:'same as above',ml:300},
   {k:'extra',l:'Extra info for the assistant (fees, timings, rules, offers…)',t:'textarea',ml:2000,ph:'e.g. Fees: Class 9-10 ₹500/month. Timing: 4 PM to 8 PM. Admission open till 31 Jan.'},
   {k:'off',l:'Pause the AI assistant',t:'check'}]},
- aimot:{n:'AI motivation',node:'ai',single:1,where:'Makes the “Today’s motivation” card on the student home page show a fresh AI-written motivation (English + Hindi) every 6 hours, and students can tap ✨ for a new one. Leave the key and server empty to use the AI assistant’s key. If paused or if OpenRouter fails, the app keeps its built-in motivations.',f:[
+ aimot:{n:'AI motivation',node:'ai',single:1,where:'Makes the “Today’s motivation” card on the student home page show a fresh AI-written motivation (English + Hindi) every 3 hours, and students can tap ✨ for a new one any time. Leave the key and server empty to use the AI assistant’s key. If paused or if OpenRouter fails, the app keeps its built-in motivations.',f:[
   {k:'mkey',l:'OpenRouter API key (optional · empty = same as AI assistant)',t:'password',ph:'sk-or-v1-…',ml:200},
   {k:'mserver',l:'Server (optional)',t:'url',ph:'https://openrouter.ai/api/v1/chat/completions'},
   {k:'mmodel',l:'Model (several allowed, separated by commas · empty = same as AI assistant)',t:'text',ph:'openrouter/free',ml:300},
