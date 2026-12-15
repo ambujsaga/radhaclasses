@@ -103,6 +103,11 @@ h1 .app{background:linear-gradient(100deg,var(--saffron),var(--sun),#fff,var(--s
 @keyframes sweep{to{transform:translateX(100%)}}
 .when{margin:10px 0 0;color:var(--mute);font-size:14px;animation:rise .8s 1.9s both}
 .when b{color:var(--sun);font-weight:600}
+.install{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin:16px auto 0;padding:13px 26px;border:0;border-radius:999px;cursor:pointer;font-family:var(--display);font-weight:800;font-size:17px;color:var(--navy);background:linear-gradient(110deg,var(--saffron),var(--sun));box-shadow:0 8px 24px rgba(255,138,31,.35);animation:rise .8s 2s both;transition:transform .15s}
+.install:active{transform:scale(.96)}
+.install svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.install-hint{margin:10px 0 0;font-size:13px;color:var(--mute)}
+.install[hidden],.install-hint[hidden]{display:none!important}
 .live{display:none;width:100%;background:var(--saffron);color:var(--navy);border-radius:16px;padding:16px 18px;font-family:var(--display);font-weight:800;font-size:22px;animation:pop .7s both}
 .is-live .count,.is-live .when,.is-live .bar{display:none}
 .is-live .live{display:block}
@@ -203,8 +208,10 @@ button.bell{background:rgba(255,255,255,.1)}
       <div class="cell" style="--i:3"><div class="num" id="s"><span>--</span></div><small>Secs</small></div>
     </div>
     <div class="bar" id="bar" aria-hidden="true"><i></i></div>
-    <p class="when">Launching <b>20 December 2026</b></p>
+    <p class="when">Launching <b>17 December 2026</b></p>
     <div class="live" id="live">The app is now live. Download now!</div>
+    <button type="button" class="install" id="installBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg>Download App</button>
+    <p class="install-hint" id="installHint" hidden></p>
     <div class="tag"><b>Because of Today, Tomorrow will be Better.</b><span class="author">Author :- Shrikesh Vishwakarma</span></div>
   </main>
   <div class="from">from <a href="https://reeworld.vercel.app" target="_blank" rel="noopener noreferrer">ree</a></div>
@@ -240,8 +247,8 @@ button.bell{background:rgba(255,255,255,.1)}
   }
   setClock(); setInterval(setClock, 15000);
 
-  /* countdown to 20 Dec 2026, 00:00 India time */
-  var target = new Date("2026-12-20T00:00:00+05:30").getTime();
+  /* countdown to 17 Dec 2026, 00:00 India time */
+  var target = new Date("2026-12-17T00:00:00+05:30").getTime();
   var start = new Date("2026-11-25T00:00:00+05:30").getTime();
   var root = document.getElementById("root");
   var ids = ["d","h","m","s"], nodes = {}, last = {};
@@ -327,6 +334,64 @@ button.bell{background:rgba(255,255,255,.1)}
   closeBtn.addEventListener("click", closeSheet);
   overlay.addEventListener("click", function(e){ if (e.target === overlay) closeSheet(); });
   document.addEventListener("keydown", function(e){ if (e.key === "Escape" && overlay.classList.contains("open")) closeSheet(); });
+})();
+</script>
+<script>
+/* PWA install ke liye service worker */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+}
+</script>
+
+<script>
+/* Download App button: browser me dikhega, PWA install hone ke baad hat jayega */
+(function(){
+  var btn = document.getElementById("installBtn");
+  var hint = document.getElementById("installHint");
+  var deferred = null;
+  var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  function hideBtn(){ btn.hidden = true; hint.hidden = true; }
+
+  /* app already installed aur app ki tarah khula hai -> button mat dikhao */
+  if (standalone) return;
+
+  /* Chrome/Edge/Android: install possible (aur app abhi installed nahi) tabhi event aata hai */
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault();
+    deferred = e;
+    btn.hidden = false;
+  });
+
+  /* install hote hi button hata do */
+  window.addEventListener("appinstalled", function(){
+    deferred = null;
+    hideBtn();
+  });
+
+  /* iPhone/iPad Safari: automatic prompt nahi hota, isliye instructions dikhate hain */
+  if (isIOS) btn.hidden = false;
+
+  btn.addEventListener("click", function(){
+    if (deferred){
+      deferred.prompt();
+      deferred.userChoice.then(function(c){
+        deferred = null;
+        if (c && c.outcome === "accepted") hideBtn();
+      });
+    } else if (isIOS){
+      hint.textContent = "Share button dabayein, phir \u201cAdd to Home Screen\u201d chunein.";
+      hint.hidden = false;
+    }
+  });
+
+  /* app install hone ke baad dusre window me khule to bhi hide */
+  if (window.matchMedia){
+    var mq = matchMedia("(display-mode: standalone)");
+    var h = function(e){ if (e.matches) hideBtn(); };
+    if (mq.addEventListener) mq.addEventListener("change", h);
+  }
 })();
 </script>
 </body>
