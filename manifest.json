@@ -1,15 +1,15 @@
 {
-  "name": "Golgappa",
-  "short_name": "Golgappa",
+  "name": "Radha Classes",
+  "short_name": "Radha Classes",
   "icons": [
     {
-      "src": "logo.png?v=1.1",
+      "src": "logo.jpg?v=1.1",
       "sizes": "192x192",
       "type": "image/jpeg",
       "purpose": "any"
     },
     {
-      "src": "logo.png?v=1.1",
+      "src": "logo.jpg?v=1.1",
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any"
