@@ -2716,7 +2716,7 @@ function ask(){
  if(Notification.permission!=='default'||Date.now()-(get('rc_push_later')||0)<864e5)return;
  var b=document.createElement('div');b.setAttribute('role','dialog');
  b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;z-index:99;background:var(--card,#fff);color:var(--ink,#111);border:1px solid var(--line,#ddd);border-radius:16px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.25)';
- b.innerHTML='<div style="margin-bottom:8px">🔔 Naye notice ka message phone par paane ke liye notification on karein.</div><button class="btn">On karein</button> <button class="opt">Baad me</button>';
+ b.innerHTML='<div style="margin-bottom:8px">🔔 Turn on notifications to get new notices on your phone.</div><button class="btn">Turn on</button> <button class="opt">Later</button>';
  var k=b.querySelectorAll('button');
  k[0].onclick=function(){b.remove();try{Notification.requestPermission()}catch(e){}};
  k[1].onclick=function(){b.remove();put('rc_push_later',Date.now())};
