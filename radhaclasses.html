@@ -3,6 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* ===== Phone-only guard: desktop mode / desktop browsers are blocked ===== */
+(function(){try{
+var n=navigator,ua=n.userAgent||'',uad=n.userAgentData,phone;
+if(uad&&typeof uad.mobile==='boolean')phone=uad.mobile;
+else phone=/Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|\bMobile\b/i.test(ua);
+if(!phone){
+  window.__RC_DESKTOP=true;
+  document.open();
+  document.write('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Radha Classes</title><style>html,body{height:100%;margin:0}body{display:flex;align-items:center;justify-content:center;background:#12152b;color:#eef0fb;font:16px/1.6 "Noto Sans Devanagari","Segoe UI",system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}.b{max-width:380px}h1{font-size:1.4rem;margin:0 0 10px}p{margin:6px 0;color:#9aa1c4}<\/style><\/head><body><div class="b"><h1>Radha Classes<\/h1><p>This app works only in phone mode.<\/p><p>Please open it on your mobile and turn off \u201cDesktop site\u201d.<\/p><p>\u0915\u0943\u092a\u092f\u093e \u0907\u0938\u0947 \u092e\u094b\u092c\u093e\u0907\u0932 \u092e\u094b\u0921 \u092e\u0947\u0902 \u0916\u094b\u0932\u0947\u0902\u0964<\/p><\/div><\/body><\/html>');
+  document.close();
+}
+}catch(e){}})();
+</script>
 <title>Radha Classes</title>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -446,6 +460,32 @@ html[data-gate] .authov{display:block}
 .pact .btn,.pact .sbtn{width:100%;margin:0}
 @media (prefers-reduced-motion:reduce){.aform.on{animation:none}}
 </style>
+<style>
+/* ===== No page zoom (except content + chat images), no long-press ===== */
+html{touch-action:manipulation}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text}
+img{-webkit-touch-callout:none;-webkit-user-drag:none}
+</style>
+<script>
+(function(){
+if(window.__RC_DESKTOP)return;
+/* zoom still allowed on: website content (.web), chat photos (.pic) and photo preview (#lb) */
+function zok(t){return !!(t&&t.closest&&t.closest('#lb,.pic,.web,.zoomok'))}
+function noPinch(e){if(e.touches&&e.touches.length>1&&!zok(e.target))e.preventDefault()}
+document.addEventListener('touchstart',noPinch,{passive:false});
+document.addEventListener('touchmove',noPinch,{passive:false});
+['gesturestart','gesturechange','gestureend'].forEach(function(n){
+  document.addEventListener(n,function(e){if(!zok(e.target))e.preventDefault()},{passive:false})});
+document.addEventListener('wheel',function(e){if(e.ctrlKey&&!zok(e.target))e.preventDefault()},{passive:false});
+/* no long-press menu (typing fields keep normal paste/select) */
+document.addEventListener('contextmenu',function(e){
+  var t=e.target;if(t&&t.nodeType===3)t=t.parentElement;
+  if(t&&t.closest&&t.closest('input,textarea,[contenteditable="true"]'))return;
+  e.preventDefault();
+},true);
+})();
+</script>
 </head>
 <body>
 <div id="app">
