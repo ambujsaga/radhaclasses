@@ -491,6 +491,95 @@ document.addEventListener('contextmenu',function(e){
 </script>
 </head>
 <body>
+<!-- ===== Add-on: PWA install page + app hamesha upar se khule. Purana code nahi badla. ===== -->
+<style>
+#rcpwa{position:fixed;inset:0;z-index:2147482000;display:none;overflow:auto;padding:24px;background:var(--bg);color:var(--ink);text-align:center}
+#rcpwa.on{display:flex;animation:rcpwain .3s}
+#rcpwa .bx{margin:auto;width:100%;max-width:340px}
+#rcpwa img{width:96px;height:96px;border-radius:22px}
+#rcpwa h1{margin:14px 0 6px}
+#rcpwa button{display:block;width:100%;margin-top:14px;padding:15px;border-radius:14px;font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--brand);background:none;color:var(--brand)}
+#rcpwa #rcpwa-in{margin-top:26px;background:var(--brand);color:var(--onbrand)}
+#rcpwa .hp{margin-top:16px;font-size:.9rem;color:var(--mute)}
+@keyframes rcpwain{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#rcpwa.on{animation:none}}
+</style>
+<div id="rcpwa" class="nolang" role="dialog" aria-modal="true" aria-label="Radha Classes app"><div class="bx">
+<img src="icon-192.png" alt="">
+<h1>Radha Classes</h1>
+<p class="sub">Install the app for a faster, full screen experience.</p>
+<button type="button" id="rcpwa-in">Download App</button>
+<button type="button" id="rcpwa-web">Continue on Browser</button>
+<p class="hp" id="rcpwa-help" aria-live="polite"></p>
+</div></div>
+<script>
+(function(){
+if(window.__RC_DESKTOP)return;
+var box=document.getElementById('rcpwa'),help=document.getElementById('rcpwa-help');
+var WAIT=[20,15,10,5],count=0,timer=null,prompt_=null,done=false;
+function get(){try{return localStorage.getItem('rc_pwa')==='1'}catch(e){return false}}
+function set(v){try{v?localStorage.setItem('rc_pwa','1'):localStorage.removeItem('rc_pwa')}catch(e){}}
+function inApp(){try{return navigator.standalone===true||/^android-app:/.test(document.referrer)||matchMedia('(display-mode: standalone),(display-mode: minimal-ui),(display-mode: fullscreen)').matches}catch(e){return false}}
+function hide(){box.classList.remove('on')}
+function stop(){done=true;clearTimeout(timer);hide()}
+function later(ms){clearTimeout(timer);timer=setTimeout(show,ms)}
+function show(){
+  if(done||get())return;
+  if(document.fullscreenElement){later(5000);return}
+  try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
+  help.textContent='';box.classList.add('on')
+}
+if(inApp()){set(true);done=true}
+
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault();prompt_=e;
+  if(inApp())return;
+  /* yeh event aaya matlab app install nahi hai (ya uninstall ho gaya) */
+  if(get()){set(false);done=false;show()}
+});
+window.addEventListener('appinstalled',function(){set(true);stop()});
+
+document.getElementById('rcpwa-in').onclick=function(e){
+  e.stopPropagation();
+  if(prompt_){
+    var p=prompt_;prompt_=null;p.prompt();
+    p.userChoice.then(function(c){if(c&&c.outcome==='accepted'){set(true);stop()}});
+    return
+  }
+  var ua=navigator.userAgent;
+  if(/iPhone|iPad|iPod/i.test(ua))help.textContent='Safari me Share button dabayein, phir “Add to Home Screen” chunein.';
+  else if(/FBAN|FBAV|Instagram|; wv\)/i.test(ua))help.textContent='Is link ko Chrome browser me kholein, phir “Download App” dabayein.';
+  else help.textContent='Browser menu (⋮) me “Install app” ya “Add to Home screen” dabayein. Ya kuch second baad yeh button dobara dabayein.'
+};
+document.getElementById('rcpwa-web').onclick=function(e){
+  e.stopPropagation();hide();
+  later(WAIT[Math.min(count++,WAIT.length-1)]*1000)
+};
+show();
+
+if('serviceWorker' in navigator)window.addEventListener('load',function(){
+  navigator.serviceWorker.getRegistration().then(function(r){if(!r)return navigator.serviceWorker.register('sw.js')}).catch(function(){})
+});
+
+/* ---- app upar se khule: jab tak user khud touch na kare, page top par rahe ---- */
+var lock=true;
+try{history.scrollRestoration='manual'}catch(e){}
+function top_(){
+  [document.documentElement,document.body,document.getElementById('app'),document.querySelector('main')].forEach(function(el){if(el&&el.scrollTop)el.scrollTop=0})
+}
+['touchstart','pointerdown','wheel','keydown'].forEach(function(n){
+  document.addEventListener(n,function(e){if(!box.contains(e.target))lock=false},{capture:true,passive:true})
+});
+document.addEventListener('scroll',function(){if(lock)top_()},true);
+window.addEventListener('load',function(){if(lock)top_()});
+window.addEventListener('pageshow',function(){lock=true;top_()});
+document.addEventListener('visibilitychange',function(){
+  var h=document.getElementById('home');
+  if(!document.hidden&&h&&h.classList.contains('on')){lock=true;top_()}
+});
+})();
+</script>
+
 <div id="app">
 <div class="authov" id="authov" role="dialog" aria-label="Login or sign up">
 <div class="aw">
