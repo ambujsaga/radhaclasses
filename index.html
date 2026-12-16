@@ -2585,14 +2585,6 @@ function patch(){
 }
 (function wait(n){if(window.firebase&&firebase.database&&firebase.database.Reference){try{patch()}catch(e){}}else if(n<400)setTimeout(function(){wait(n+1)},25)})(0);
 
-/* chhota "Offline" pill */
-var st=document.createElement('style');
-st.textContent='#rcoffpill{position:fixed;left:50%;transform:translate(-50%,-140%);top:calc(8px + env(safe-area-inset-top,0px));z-index:99999;background:var(--ink,#1d2547);color:var(--bg,#fff);font:600 12px/1 system-ui,sans-serif;padding:7px 12px;border-radius:99px;box-shadow:0 2px 10px rgba(0,0,0,.25);transition:transform .25s;pointer-events:none;white-space:nowrap}#rcoffpill.on{transform:translate(-50%,0)}';
-document.head.appendChild(st);
-var pill=document.createElement('div');pill.id='rcoffpill';pill.setAttribute('role','status');document.body.appendChild(pill);
-var hideT=null;
-function upd(){clearTimeout(hideT);if(!navigator.onLine){pill.textContent='Offline · showing saved data';pill.classList.add('on')}else if(pill.classList.contains('on')){pill.textContent='Back online';hideT=setTimeout(function(){pill.classList.remove('on')},1800)}}
-window.addEventListener('offline',upd);window.addEventListener('online',upd);upd();
 }catch(e){}
 })();
 </script>
