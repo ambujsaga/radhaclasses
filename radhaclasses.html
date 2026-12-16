@@ -1997,7 +1997,8 @@ var RC_EMAILJS={service:'',template:'',key:''};
 var $=function(i){return document.getElementById(i)};
 var AK='rc_acct',SYNCK=['rc_prof','rc_goal','rc_exam','rc_plan','rc_acct'];
 var ov=$('authov'),msg=$('amsg'),root=document.documentElement;
-var auth=null,rtdb=null,pend=null,cool=0,coolT=null,busy=false;
+var auth=null,rtdb=null,pend=null,cool=0,coolT=null,busy=false,pollT=null;
+var APP_URL='https://radhaclasses.vercel.app',LINK_LIFE=120000; /* verification link works for 2 minutes */
 var useCode=!!(RC_EMAILJS.service&&RC_EMAILJS.template&&RC_EMAILJS.key);
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function acct(){try{return JSON.parse(localStorage.getItem(AK))||{}}catch(e){return{}}}
@@ -2039,13 +2040,18 @@ async function sendVerify(u,name){
     var r=await fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:RC_EMAILJS.service,template_id:RC_EMAILJS.template,user_id:RC_EMAILJS.key,template_params:{to_email:u.email,to_name:name||'Student',code:code}})});
     if(!r.ok)throw{code:'send-failed'};
     pend={code:code,exp:Date.now()+10*60*1000,tries:0}
-  }else await u.sendEmailVerification()
+  }else await u.sendEmailVerification({url:APP_URL+'/?vs='+Date.now()})
 }
 function verifyScreen(u){
   $('f-verify').classList.toggle('link',!useCode);
-  $('v-sub').textContent=useCode?'We sent a 6 digit code to '+u.email+'. Enter it below. The code works for 10 minutes.':'We sent a verification link to '+u.email+'. Open the email, tap the link, then come back and press the button below. Check Spam too.';
-  $('v-btn').textContent=useCode?'Verify':'I have verified my email';$('v-code').value='';show('verify');startCool()
+  $('v-sub').textContent=useCode?'We sent a 6 digit code to '+u.email+'. Enter it below. The code works for 10 minutes.':'We sent a verification link to '+u.email+'. Open the email and tap the link within 2 minutes. After it is verified the app opens automatically. If not, come back and press the button below. Check Spam too.';
+  $('v-btn').textContent=useCode?'Verify':'I have verified my email';$('v-code').value='';show('verify');startCool();if(!useCode)startPoll()
 }
+function startPoll(){clearInterval(pollT);pollT=setInterval(async function(){
+  try{if(!$('f-verify').classList.contains('on')){clearInterval(pollT);return}
+    var u=auth&&auth.currentUser;if(!u||busy)return;await u.reload();u=auth.currentUser;
+    if(u&&u.emailVerified){clearInterval(pollT);await markVerified(u)}}catch(e){}},3000)}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&!useCode&&$('f-verify').classList.contains('on'))startPoll()});
 async function markVerified(u){var a=acct();a.verified=true;a.email=u.email;setAcct(a);
   try{if(rtdb)await rtdb.ref('users/'+u.uid+'/'+AK).set(JSON.stringify(a))}catch(e){}
   pend=null;flag(true);gate(false);say('');try{if(typeof applyProf==='function')applyProf()}catch(e){}}
@@ -2178,12 +2184,33 @@ window.renderProf=function(){
   if(!real)btn('Login or sign up',function(){gate(true);show('login')},'btn')
 };
 
+
+/* ---- email link landing: verify, check 2 min expiry, open the app ---- */
+function linkPage(title,text,btn){
+  var d=document.getElementById('rc-act');if(!d){d=document.createElement('div');d.id='rc-act';
+    d.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#f9f6f1;display:flex;align-items:flex-start;justify-content:center;padding:28px 20px;font-family:Roboto,system-ui,sans-serif;overflow:auto';document.body.appendChild(d)}
+  d.innerHTML='<div style="max-width:420px;width:100%"><div style="font-size:32px;font-weight:600;color:#1a2250">Radha Classes</div><div style="margin-top:22px;font-size:20px;font-weight:600;color:#1a2250">'+esc(title)+'</div><p style="margin-top:8px;font-size:16px;line-height:1.5;color:#5b6180">'+esc(text)+'</p>'+(btn?'<button id="rc-act-b" style="margin-top:18px;width:100%;padding:16px;border:0;border-radius:16px;background:#263286;color:#fff;font-size:17px">'+esc(btn)+'</button>':'')+'</div>';
+  var b=document.getElementById('rc-act-b');if(b)b.onclick=function(){location.replace(APP_URL)}}
+async function handleLink(){
+  var q=new URLSearchParams(location.search),mode=q.get('mode'),code=q.get('oobCode');
+  if(mode!=='verifyEmail'||!code)return false;
+  linkPage('Verifying your email','Please wait...');
+  var cont=q.get('continueUrl')||'',vs=0;try{vs=parseInt(new URL(cont).searchParams.get('vs'),10)||0}catch(e){}
+  if(!vs||Date.now()-vs>LINK_LIFE){linkPage('Link expired','This verification link was valid for 2 minutes only. Open the app, login and press Resend to get a new link.','Open Radha Classes');return true}
+  try{await auth.applyActionCode(code)}
+  catch(e){linkPage('Link expired','This link is expired or already used. Open the app and press Resend to get a new link.','Open Radha Classes');return true}
+  try{var u=auth.currentUser;if(u){await u.reload();u=auth.currentUser;if(u&&u.emailVerified)await markVerified(u)}}catch(e){}
+  linkPage('Your email has been verified','Opening Radha Classes...','Open Radha Classes');
+  setTimeout(function(){location.replace(APP_URL)},1200);return true}
+
 /* ---- start: wait for Firebase, then follow the login state ---- */
 function boot(){
   if(!window.firebase||!firebase.apps){setTimeout(boot,300);return}
   var tries=boot.n=(boot.n||0)+1;
   if(!firebase.apps.length){if(tries<40){setTimeout(boot,300);return}return}
   try{auth=firebase.auth();try{rtdb=firebase.database()}catch(e){}}catch(e){return}
+  try{if(/[?&]vs=/.test(location.search)&&!/oobCode=/.test(location.search))history.replaceState(null,'',location.pathname)}catch(e){}
+  handleLink();
   auth.onAuthStateChanged(async function(u){
     if(!u)return;
     if(u.isAnonymous){flag(false);gate(true);return}
