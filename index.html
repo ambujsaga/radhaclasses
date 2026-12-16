@@ -2673,5 +2673,57 @@ lb.addEventListener('touchmove',function(e){e.preventDefault()},{passive:false})
 }catch(e){}
 })();
 </script>
+<script>
+/* ===== Add-on: admin ke notice ka phone notification. Purana code nahi badla. ===== */
+(function(){
+if(!('Notification' in window))return;
+var started=false,ref=null,cb=null,uid=null;
+function get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function show(title,body,tag,url){
+ if(Notification.permission!=='granted')return;
+ var o={body:body||'',tag:tag,data:{url:url||''},vibrate:[200,100,200]};
+ var ic=document.querySelector('link[rel="apple-touch-icon"],link[rel~="icon"]');if(ic)o.icon=ic.href;
+ function plain(){try{new Notification(title,o)}catch(e){}}
+ /* Android Chrome me notification service worker se hi dikhta hai */
+ if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(function(r){return r.showNotification(title,o)}).catch(plain);
+ else plain();
+}
+/* sirf naye item par message; pehli baar purane sab "dekhe hue" maane jaate hain */
+function check(store,list){
+ var old=get(store),ids=list.map(function(x){return x.id});
+ if(old)list.filter(function(x){return old.indexOf(x.id)<0}).sort(function(a,b){return (+b.ts||0)-(+a.ts||0)}).slice(0,3).forEach(function(x){
+  show(x.title||'Radha Classes',x.sub,store+x.id,x.url)});
+ put(store,ids.concat((old||[]).filter(function(i){return ids.indexOf(i)<0})).slice(0,500));
+}
+function toList(o){o=o||{};return Object.keys(o).map(function(k){return Object.assign({},o[k],{id:k})})}
+function start(){
+ var db=firebase.database();
+ db.ref('content').on('value',function(s){check('rc_push_notice',toList(s.val()).filter(function(x){return x.type==='notice'}))},function(){});
+ firebase.auth().onIdTokenChanged(function(u){
+  var id=u&&!u.isAnonymous?u.uid:null;if(id===uid)return;
+  if(ref)ref.off('value',cb);ref=null;uid=id;if(!id)return;
+  ref=db.ref('userNotices/'+id);
+  cb=ref.on('value',function(s){check('rc_push_u_'+id,toList(s.val()))},function(){});
+ });
+}
+var tries=0;(function wait(){
+ if(window.firebase&&firebase.apps&&firebase.apps.length&&!started){started=true;try{start()}catch(e){}}
+ else if(++tries<120)setTimeout(wait,500);
+})();
+/* permission sirf user ke tap par maangi ja sakti hai */
+function ask(){
+ if(Notification.permission!=='default'||Date.now()-(get('rc_push_later')||0)<864e5)return;
+ var b=document.createElement('div');b.setAttribute('role','dialog');
+ b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;z-index:99;background:var(--card,#fff);color:var(--ink,#111);border:1px solid var(--line,#ddd);border-radius:16px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+ b.innerHTML='<div style="margin-bottom:8px">🔔 Naye notice ka message phone par paane ke liye notification on karein.</div><button class="btn">On karein</button> <button class="opt">Baad me</button>';
+ var k=b.querySelectorAll('button');
+ k[0].onclick=function(){b.remove();try{Notification.requestPermission()}catch(e){}};
+ k[1].onclick=function(){b.remove();put('rc_push_later',Date.now())};
+ document.body.appendChild(b);
+}
+setTimeout(ask,6000);
+})();
+</script>
 </body>
 </html>
