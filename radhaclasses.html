@@ -1993,6 +1993,10 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')killAll()});
    {{to_email}}, {{to_name}} and {{code}}, then fill the 3 values below.
    If left empty, Firebase sends a verification LINK to the email instead (works with no setup). */
 var RC_EMAILJS={service:'',template:'',key:''};
+/* Welcome email sent once, right after the email is verified. Make a 2nd EmailJS template that uses
+   {{to_email}}, {{to_name}}, {{mobile}}, {{email}} and {{password_note}}, then put its id in template below.
+   service and key are taken from RC_EMAILJS above if left empty here. Empty template = no welcome email. */
+var RC_WELCOME={service:'service_ioht0dh',template:'template_bkhkjo5',key:'ZrjrCm3EQbKXA36EX'};
 (function(){
 var $=function(i){return document.getElementById(i)};
 var AK='rc_acct',SYNCK=['rc_prof','rc_goal','rc_exam','rc_plan','rc_acct'];
@@ -2052,9 +2056,22 @@ function startPoll(){clearInterval(pollT);pollT=setInterval(async function(){
     var u=auth&&auth.currentUser;if(!u||busy)return;await u.reload();u=auth.currentUser;
     if(u&&u.emailVerified){clearInterval(pollT);await markVerified(u)}}catch(e){}},3000)}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&!useCode&&$('f-verify').classList.contains('on'))startPoll()});
+var welcoming=false;
+async function sendWelcome(u,a){
+  var sv=RC_WELCOME.service||RC_EMAILJS.service,tp=RC_WELCOME.template,ky=RC_WELCOME.key||RC_EMAILJS.key;
+  if(!(sv&&tp&&ky)||a.welcomed||welcoming)return;welcoming=true;
+  try{
+    var ph=a.phone||'';
+    if(!ph&&rtdb){try{var sn=await rtdb.ref('users/'+u.uid+'/'+AK).once('value'),o=JSON.parse(sn.val()||'{}');ph=o.phone||''}catch(e){}}
+    var nm=u.displayName||(JSON.parse(localStorage.getItem('rc_prof')||'{}')||{}).n||'Student';
+    var r=await fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:sv,template_id:tp,user_id:ky,template_params:{to_email:u.email,to_name:nm,email:u.email,mobile:ph?'+91 '+ph:'Not added',password_note:'Hidden for your security. Use the password you created.'}})});
+    if(r.ok){a.welcomed=true;setAcct(a);try{if(rtdb)await rtdb.ref('users/'+u.uid+'/'+AK).set(JSON.stringify(a))}catch(e){}}
+  }catch(e){}finally{welcoming=false}
+}
 async function markVerified(u){var a=acct();a.verified=true;a.email=u.email;setAcct(a);
   try{if(rtdb)await rtdb.ref('users/'+u.uid+'/'+AK).set(JSON.stringify(a))}catch(e){}
-  pend=null;flag(true);gate(false);say('');try{if(typeof applyProf==='function')applyProf()}catch(e){}}
+  pend=null;flag(true);gate(false);say('');try{if(typeof applyProf==='function')applyProf()}catch(e){}
+  sendWelcome(u,a)}
 async function isVerified(u){if(u.emailVerified||acct().verified&&acct().email===u.email)return true;
   try{if(rtdb){var s=await rtdb.ref('users/'+u.uid+'/'+AK).once('value'),v=s.val();if(v){var o=JSON.parse(v);if(o&&o.verified&&o.email===u.email){setAcct(o);return true}}}}catch(e){}return false}
 
