@@ -8,7 +8,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script>try{var _r=document.documentElement,_p=localStorage.getItem('rc_theme'),_f=localStorage.getItem('rc_fs');if(_p&&_p!=='default')_r.setAttribute('data-pal',_p);if(_f==='s'||_f==='l')_r.setAttribute('data-fs',_f);if(localStorage.getItem('rc_rm')==='1')_r.setAttribute('data-rm','1')}catch(e){}</script>
+<script>try{var _r=document.documentElement,_p=localStorage.getItem('rc_theme'),_f=localStorage.getItem('rc_fs');if(_p&&_p!=='default')_r.setAttribute('data-pal',_p);if(_f==='s'||_f==='l')_r.setAttribute('data-fs',_f);if(localStorage.getItem('rc_rm')==='1')_r.setAttribute('data-rm','1');if(localStorage.getItem('rc_authed')!=='1')_r.setAttribute('data-gate','1')}catch(e){_r.setAttribute('data-gate','1')}</script>
 <style>
 :root{--bg:#faf7f2;--card:#fff;--ink:#1d2547;--mute:#6b7189;--line:#e8e3da;--brand:#27338a;--sun:#f5a524;--onbrand:#fff;--sh:0 -4px 20px rgba(29,37,71,.08)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12152b;--card:#1b2040;--ink:#eef0fb;--mute:#9aa1c4;--line:#2b3160;--brand:#7d8cff;--onbrand:#12152b;--sh:0 -4px 20px rgba(0,0,0,.4)}}
@@ -414,10 +414,83 @@ nav.chat #exchip{display:none}
 .pincx{display:block;width:100%;margin-top:8px;padding:10px;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;cursor:pointer}
 .pinok:focus-visible,.pincx:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.course.lpress,.course.lpress::after,.course.cshuf{animation:none!important}}
+/* ===== Login / Signup gate + profile extras ===== */
+.authov{position:absolute;inset:0;z-index:45;display:none;overflow-y:auto;background:var(--bg);padding:calc(18px + env(safe-area-inset-top,0px)) 20px 32px}
+html[data-gate] .authov{display:block}
+.aw{max-width:400px;margin:0 auto}
+.aform{display:none;gap:13px;margin-top:16px}
+.aform.on{display:grid;animation:pop2 .3s}
+.aform label{display:block;font-size:.78rem;color:var(--mute);font-weight:600;margin-bottom:4px}
+.aform .btn{width:100%;padding:13px 16px}
+.aform .btn:disabled{opacity:.6;cursor:not-allowed}
+.apw{position:relative}
+.apw .pfield{padding-right:72px}
+.aeye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--brand);font:inherit;font-size:.82rem;font-weight:700;padding:8px 10px;cursor:pointer}
+.aph{display:flex;gap:8px}
+.aph>span{display:grid;place-items:center;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:600;color:var(--mute)}
+.aph .pfield{flex:1}
+.alink{border:0;background:none;color:var(--brand);font:inherit;font-weight:700;cursor:pointer;padding:6px 2px}
+.alink:disabled{opacity:.55;cursor:not-allowed}
+.aalt{text-align:center;color:var(--mute);font-size:.9rem}
+.amsg{margin-top:12px;font-size:.88rem;font-weight:600;border-radius:10px;overflow-wrap:anywhere}
+.amsg.bad{color:#d93f3f;background:rgba(217,63,63,.1);padding:10px 12px}
+.amsg.ok{color:#1f7a5c;background:rgba(31,122,92,.12);padding:10px 12px}
+.aform .vcode{text-align:center;font-size:1.6rem;letter-spacing:.5em;font-weight:700;padding-left:.5em}
+.aform.link .cf{display:none}
+.aeye:focus-visible,.alink:focus-visible{outline:3px solid var(--sun);outline-offset:2px;border-radius:6px}
+.phead{display:flex;align-items:center;gap:14px}
+.pav{width:60px;height:60px;font-size:1.4rem}
+.phead .tag{display:inline-block;margin-top:6px}
+.pv{text-align:right;max-width:62%;overflow-wrap:anywhere}
+.pact{display:grid;gap:10px;margin-top:14px}
+.pact .btn,.pact .sbtn{width:100%;margin:0}
+@media (prefers-reduced-motion:reduce){.aform.on{animation:none}}
 </style>
 </head>
 <body>
 <div id="app">
+<div class="authov" id="authov" role="dialog" aria-label="Login or sign up">
+<div class="aw">
+  <h1>Radha Classes</h1>
+  <p class="sub">Login or create your account to continue</p>
+  <div class="seg" id="atabs"><button type="button" class="opt on" data-t="login">Login</button><button type="button" class="opt" data-t="signup">Sign up</button></div>
+
+  <form class="aform on" id="f-login" novalidate>
+    <div><label for="l-email">Email</label><input class="pfield" id="l-email" type="email" autocomplete="email" inputmode="email" placeholder="you@gmail.com"></div>
+    <div><label for="l-pass">Password</label><div class="apw"><input class="pfield" id="l-pass" type="password" autocomplete="current-password" placeholder="Your password"><button type="button" class="aeye" data-for="l-pass">Show</button></div></div>
+    <button class="btn" type="submit">Login</button>
+    <div class="aalt"><button type="button" class="alink" data-go="forgot">Forgot password?</button></div>
+    <div class="aalt">New here? <button type="button" class="alink" data-go="signup">Create account</button></div>
+  </form>
+
+  <form class="aform" id="f-signup" novalidate>
+    <div><label for="s-name">Full name</label><input class="pfield" id="s-name" maxlength="30" autocomplete="name" placeholder="Your name"></div>
+    <div><label for="s-email">Email / Gmail</label><input class="pfield" id="s-email" type="email" autocomplete="email" inputmode="email" placeholder="you@gmail.com"></div>
+    <div><label for="s-phone">Mobile number</label><div class="aph"><span>+91</span><input class="pfield" id="s-phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10 digit number"></div></div>
+    <div><label for="s-pass">Create password</label><div class="apw"><input class="pfield" id="s-pass" type="password" autocomplete="new-password" placeholder="At least 6 characters"><button type="button" class="aeye" data-for="s-pass">Show</button></div></div>
+    <div><label for="s-pass2">Confirm password</label><input class="pfield" id="s-pass2" type="password" autocomplete="new-password" placeholder="Type password again"></div>
+    <button class="btn" type="submit">Sign up and send code</button>
+    <div class="aalt">Already have an account? <button type="button" class="alink" data-go="login">Login</button></div>
+  </form>
+
+  <form class="aform" id="f-verify" novalidate>
+    <div><b>Verify your email</b><p class="sub" id="v-sub" style="margin-top:4px"></p></div>
+    <div class="cf"><label for="v-code">6 digit verification code</label><input class="pfield vcode" id="v-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••"></div>
+    <button class="btn" type="submit" id="v-btn">Verify</button>
+    <div class="aalt"><button type="button" class="alink" id="v-resend">Resend</button></div>
+    <div class="aalt"><button type="button" class="alink" id="v-out">Use a different account</button></div>
+  </form>
+
+  <form class="aform" id="f-forgot" novalidate>
+    <div><b>Reset password</b><p class="sub" style="margin-top:4px">We will email you a link to set a new password.</p></div>
+    <div><label for="f-email">Email</label><input class="pfield" id="f-email" type="email" autocomplete="email" inputmode="email" placeholder="you@gmail.com"></div>
+    <button class="btn" type="submit">Send reset link</button>
+    <div class="aalt"><button type="button" class="alink" data-go="login">Back to login</button></div>
+  </form>
+
+  <div class="amsg" id="amsg" role="status" aria-live="polite" hidden></div>
+</div>
+</div>
 <div class="ns" id="ns">
   <div class="nback" id="nback"></div>
   <div class="npanel" role="dialog" aria-label="Notifications">
@@ -599,7 +672,7 @@ const D={profile:['My profile',[['Name','Student'],['Class','—'],['Roll no.','
 function closePop(){pop.classList.remove('on');if(!document.getElementById('detail').classList.contains('on')&&!document.getElementById('tests').classList.contains('on')&&!document.getElementById('tsub').classList.contains('on')&&!document.getElementById('splan').classList.contains('on'))mb.classList.remove('on')}
 function togglePop(){if(pop.classList.contains('on'))return closePop();const a=document.getElementById('app').getBoundingClientRect(),r=mb.getBoundingClientRect(),w=220,c=r.left+r.width/2-a.left;let l=Math.max(12,Math.min(c-w/2,a.width-w-12));pop.style.left=l+'px';pop.style.transformOrigin=(c-l)+'px 100%';pop.classList.add('on');mb.classList.add('on')}
 btns.forEach(b=>b.onclick=e=>{e.stopPropagation();if(b.dataset.p==='more')togglePop();else if(b.dataset.p==='ai'&&document.getElementById('ai').classList.contains('on')){ask(q.value);q.focus();b.classList.remove('fly');void b.offsetWidth;b.classList.add('fly')}else{closePop();if(b.dataset.p==='chat')openG();else go(b.dataset.p)}});
-pop.querySelectorAll('button').forEach((b,i)=>{b.style.setProperty('--i',i);b.onclick=e=>{e.stopPropagation();if(b.dataset.d==='sarkari'){openWeb();return}if(b.dataset.d==='tests'){openTests();return}if(b.dataset.d==='plan'){openPlan();return}if(b.dataset.d==='set'){openSettings();return}if(b.dataset.d==='profile')applyProf();const d=D[b.dataset.d];dt.textContent=d[0];db.innerHTML=d[1].map(r=>'<div class="card row"><div class="grow"><b>'+r[0]+'</b></div><span class="sub">'+r[1]+'</span></div>').join('');go('detail');pop.classList.remove('on');mb.classList.add('on')}});
+pop.querySelectorAll('button').forEach((b,i)=>{b.style.setProperty('--i',i);b.onclick=e=>{e.stopPropagation();if(b.dataset.d==='sarkari'){openWeb();return}if(b.dataset.d==='tests'){openTests();return}if(b.dataset.d==='plan'){openPlan();return}if(b.dataset.d==='set'){openSettings();return}if(b.dataset.d==='profile'){renderProf();go('detail');pop.classList.remove('on');mb.classList.add('on');return}if(b.dataset.d==='profile')applyProf();const d=D[b.dataset.d];dt.textContent=d[0];db.innerHTML=d[1].map(r=>'<div class="card row"><div class="grow"><b>'+r[0]+'</b></div><span class="sub">'+r[1]+'</span></div>').join('');go('detail');pop.classList.remove('on');mb.classList.add('on')}});
 document.getElementById('back').onclick=()=>{if(setSub){openSettings();return}go('home')};
 document.getElementById('xbtn').onclick=e=>{e.stopPropagation();go('home')};
 document.addEventListener('click',closePop);
@@ -698,7 +771,7 @@ myId=user.uid;
 userNs={profiles:async ids=>{const o={};await Promise.all(ids.map(async i=>{try{const s=await rtdb.ref('profiles/'+i).once('value'),v=s.val();o[i]={name:(v&&v.name)||''}}catch(e){o[i]={name:''}}}));return o}};
 const ldb={collection:n=>({add:o=>fs.collection(n).add(o)}),doc:p=>({delete:()=>fs.doc(p).delete()})};
 /* --- online sync of profile, planner, goal, exam --- */
-const SYNC=['rc_prof','rc_goal','rc_exam','rc_plan'];let pt=null;
+const SYNC=['rc_prof','rc_goal','rc_exam','rc_plan','rc_acct'];let pt=null;
 function cloudPush(){clearTimeout(pt);pt=setTimeout(()=>{const d={updated:Date.now()};SYNC.forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)d[k]=v}catch(e){}});if(rtdb)rtdb.ref('users/'+myId).update(d).catch(()=>{});let n='';try{n=(JSON.parse(localStorage.getItem('rc_prof'))||{}).n||''}catch(e){}if(rtdb)rtdb.ref('profiles/'+myId).set({name:String(n).slice(0,30)}).catch(()=>{})},1200)}
 try{const s=rtdb?await rtdb.ref('users/'+myId).once('value'):null;const d=s?s.val():null;if(d){SYNC.forEach(k=>{if(typeof d[k]==='string'){try{localStorage.setItem(k,d[k])}catch(e){}}});try{plan=pload()}catch(e){}try{applyProf()}catch(e){}try{updExam()}catch(e){}try{if(document.getElementById('splan').classList.contains('on'))renderPlan()}catch(e){}}else cloudPush()}catch(e){}
 const _lset=window.lset,_psave=window.psave;
@@ -845,7 +918,7 @@ function lset(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function ljson(k){try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return{}}}
 function setFs(v){const r=document.documentElement;if(v==='s'||v==='l')r.setAttribute('data-fs',v);else r.removeAttribute('data-fs');lset(SK.fs,v)}
 function setRm(on){const r=document.documentElement;if(on)r.setAttribute('data-rm','1');else r.removeAttribute('data-rm');lset(SK.rm,on?'1':'0')}
-function applyProf(){const p=ljson(SK.prof);D.profile[1]=[['Name',p.n||'Student'],['Class',p.c||'—'],['Roll no.',p.r||'—']]}
+function applyProf(){const p=ljson(SK.prof);D.profile[1]=[['Name',p.n||'Student'],['Class',p.c||'—'],['Roll no.',p.r||'—']];try{const a=ljson('rc_acct');if(a.email){D.profile[1].push(['Email',String(a.email).replace(/[<>&"']/g,'')]);if(a.phone)D.profile[1].push(['Mobile','+91 '+String(a.phone).replace(/\D/g,'')])}}catch(e){}}
 function goalH(){const g=+lget(SK.goal,4);return g>=1&&g<=12?g:4}
 function doneMin(){const ti=(new Date().getDay()+6)%7;return plan.filter(t=>t.day===ti&&t.done).reduce((a,t)=>a+t.dur,0)}
 function examLeft(){const e=ljson(SK.exam);if(!e.d)return null;const p=e.d.split('-').map(Number),t=new Date(p[0],p[1]-1,p[2]),n=new Date();n.setHours(0,0,0,0);return{n:e.n||'',d:Math.round((t-n)/864e5)}}
@@ -1907,6 +1980,198 @@ drawG=function(){baseDraw();if(allKey&&!find(allKey))killAll()};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')killAll()});
 [].forEach.call(document.querySelectorAll('#gback,nav button'),function(b){b.addEventListener('click',killAll)});
 }catch(e){console.error(e)}
+})();
+</script>
+<script>
+/* ===== Login / Signup / Email verification / Profile account features ===== */
+/* OPTIONAL: 6-digit code by email. Create a free EmailJS account (emailjs.com), make a template that uses
+   {{to_email}}, {{to_name}} and {{code}}, then fill the 3 values below.
+   If left empty, Firebase sends a verification LINK to the email instead (works with no setup). */
+var RC_EMAILJS={service:'',template:'',key:''};
+(function(){
+var $=function(i){return document.getElementById(i)};
+var AK='rc_acct',SYNCK=['rc_prof','rc_goal','rc_exam','rc_plan','rc_acct'];
+var ov=$('authov'),msg=$('amsg'),root=document.documentElement;
+var auth=null,rtdb=null,pend=null,cool=0,coolT=null,busy=false;
+var useCode=!!(RC_EMAILJS.service&&RC_EMAILJS.template&&RC_EMAILJS.key);
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function acct(){try{return JSON.parse(localStorage.getItem(AK))||{}}catch(e){return{}}}
+function setAcct(o){var s=JSON.stringify(o);try{if(typeof lset==='function')lset(AK,s);else localStorage.setItem(AK,s)}catch(e){}}
+function flag(on){try{if(on)localStorage.setItem('rc_authed','1');else localStorage.removeItem('rc_authed')}catch(e){}}
+function say(t,ok){msg.hidden=!t;msg.textContent=t||'';msg.className='amsg '+(t?(ok?'ok':'bad'):'')}
+function show(n){say('');['login','signup','verify','forgot'].forEach(function(k){$('f-'+k).classList.toggle('on',k===n)});
+  document.querySelectorAll('#atabs .opt').forEach(function(b){b.classList.toggle('on',b.dataset.t===n)});
+  $('atabs').style.display=(n==='login'||n==='signup')?'':'none';ov.scrollTop=0}
+function gate(on){if(on)root.setAttribute('data-gate','1');else root.removeAttribute('data-gate')}
+function load(b,on,t){b.disabled=on;if(t)b.textContent=t}
+function errTxt(e){var c=(e&&e.code)||'';return({
+ 'auth/email-already-in-use':'This email already has an account. Please login.',
+ 'auth/credential-already-in-use':'This email already has an account. Please login.',
+ 'auth/invalid-email':'Please enter a valid email address.',
+ 'auth/weak-password':'Password is too weak. Use at least 6 characters.',
+ 'auth/user-not-found':'No account found with this email.',
+ 'auth/wrong-password':'Wrong email or password.',
+ 'auth/invalid-credential':'Wrong email or password.',
+ 'auth/invalid-login-credentials':'Wrong email or password.',
+ 'auth/too-many-requests':'Too many tries. Please wait a few minutes and try again.',
+ 'auth/network-request-failed':'No internet. Please check your connection.',
+ 'auth/operation-not-allowed':'Email login is not enabled. In Firebase Console open Authentication, Sign-in method, and enable Email/Password.',
+ 'auth/requires-recent-login':'Please login again and retry.'})[c]||('Something went wrong. '+(c||'Please try again.'))}
+function okEmail(e){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)}
+function okPhone(p){return /^[6-9]\d{9}$/.test(p)}
+document.querySelectorAll('.aeye').forEach(function(b){b.onclick=function(){var i=$(b.dataset.for),h=i.type==='password';i.type=h?'text':'password';b.textContent=h?'Hide':'Show'}});
+document.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){show(b.dataset.go)}});
+document.querySelectorAll('#atabs .opt').forEach(function(b){b.onclick=function(){show(b.dataset.t)}});
+$('s-phone').oninput=function(){this.value=this.value.replace(/\D/g,'').slice(0,10)};
+$('v-code').oninput=function(){this.value=this.value.replace(/\D/g,'').slice(0,6)};
+
+/* ---- verification (code via EmailJS, or Firebase link) ---- */
+function startCool(){cool=30;clearInterval(coolT);var b=$('v-resend');b.disabled=true;
+  coolT=setInterval(function(){cool--;if(cool<=0){clearInterval(coolT);b.disabled=false;b.textContent='Resend'}else b.textContent='Resend in '+cool+'s'},1000);b.textContent='Resend in '+cool+'s'}
+async function sendVerify(u,name){
+  if(useCode){
+    var code=String(Math.floor(100000+Math.random()*900000));
+    var r=await fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:RC_EMAILJS.service,template_id:RC_EMAILJS.template,user_id:RC_EMAILJS.key,template_params:{to_email:u.email,to_name:name||'Student',code:code}})});
+    if(!r.ok)throw{code:'send-failed'};
+    pend={code:code,exp:Date.now()+10*60*1000,tries:0}
+  }else await u.sendEmailVerification()
+}
+function verifyScreen(u){
+  $('f-verify').classList.toggle('link',!useCode);
+  $('v-sub').textContent=useCode?'We sent a 6 digit code to '+u.email+'. Enter it below. The code works for 10 minutes.':'We sent a verification link to '+u.email+'. Open the email, tap the link, then come back and press the button below. Check Spam too.';
+  $('v-btn').textContent=useCode?'Verify':'I have verified my email';$('v-code').value='';show('verify');startCool()
+}
+async function markVerified(u){var a=acct();a.verified=true;a.email=u.email;setAcct(a);
+  try{if(rtdb)await rtdb.ref('users/'+u.uid+'/'+AK).set(JSON.stringify(a))}catch(e){}
+  pend=null;flag(true);gate(false);say('');try{if(typeof applyProf==='function')applyProf()}catch(e){}}
+async function isVerified(u){if(u.emailVerified||acct().verified&&acct().email===u.email)return true;
+  try{if(rtdb){var s=await rtdb.ref('users/'+u.uid+'/'+AK).once('value'),v=s.val();if(v){var o=JSON.parse(v);if(o&&o.verified&&o.email===u.email){setAcct(o);return true}}}}catch(e){}return false}
+
+$('f-verify').onsubmit=async function(ev){ev.preventDefault();var u=auth&&auth.currentUser;if(!u||busy)return;busy=true;var b=$('v-btn'),t=b.textContent;load(b,true);
+  try{
+    if(useCode){var c=$('v-code').value.trim();
+      if(!pend){say('Code expired. Press Resend to get a new one.');return}
+      if(Date.now()>pend.exp){pend=null;say('Code expired. Press Resend to get a new one.');return}
+      if(!/^\d{6}$/.test(c)){say('Enter the 6 digit code.');return}
+      if(c!==pend.code){pend.tries++;if(pend.tries>=5){pend=null;say('Too many wrong codes. Press Resend for a new code.')}else say('Wrong code. Try again.');return}
+      await markVerified(u)
+    }else{await u.reload();u=auth.currentUser;if(u.emailVerified)await markVerified(u);else say('Email not verified yet. Tap the link in your email first.')}
+  }catch(e){say(errTxt(e))}finally{busy=false;load(b,false,t)}};
+$('v-resend').onclick=async function(){var u=auth&&auth.currentUser;if(!u||cool>0)return;say('');
+  try{await sendVerify(u,(JSON.parse(localStorage.getItem('rc_prof')||'{}')||{}).n);say(useCode?'New code sent.':'Verification link sent again.',true);startCool()}
+  catch(e){say(e&&e.code==='send-failed'?'Could not send the email. Please try again later.':errTxt(e))}};
+$('v-out').onclick=function(){doOut(false)};
+
+/* ---- signup ---- */
+$('f-signup').onsubmit=async function(ev){ev.preventDefault();if(busy)return;
+  var n=$('s-name').value.trim(),em=$('s-email').value.trim().toLowerCase(),ph=$('s-phone').value.trim(),p1=$('s-pass').value,p2=$('s-pass2').value;
+  if(n.length<2)return say('Please enter your name.');
+  if(!okEmail(em))return say('Please enter a valid email address.');
+  if(!okPhone(ph))return say('Enter a valid 10 digit mobile number.');
+  if(p1.length<6)return say('Password must be at least 6 characters.');
+  if(p1!==p2)return say('Passwords do not match.');
+  if(!auth)return say('Connecting… please check your internet and try again.');
+  busy=true;var b=this.querySelector('.btn'),t=b.textContent;load(b,true,'Please wait…');say('');
+  try{
+    var cur=auth.currentUser,u;
+    if(cur&&cur.isAnonymous){u=(await cur.linkWithCredential(firebase.auth.EmailAuthProvider.credential(em,p1))).user}
+    else u=(await auth.createUserWithEmailAndPassword(em,p1)).user;
+    try{await u.updateProfile({displayName:n})}catch(e){}
+    var pr={};try{pr=JSON.parse(localStorage.getItem('rc_prof'))||{}}catch(e){}pr.n=n;
+    var s=JSON.stringify(pr);if(typeof lset==='function')lset('rc_prof',s);else localStorage.setItem('rc_prof',s);
+    setAcct({email:em,phone:ph,verified:false});
+    try{await sendVerify(u,n)}catch(e){say('Account created, but the email could not be sent. Press Resend on the next screen.')}
+    verifyScreen(u)
+  }catch(e){say(errTxt(e))}finally{busy=false;load(b,false,t)}};
+
+/* ---- login ---- */
+function wipeLocal(){SYNCK.forEach(function(k){try{localStorage.removeItem(k)}catch(e){}})}
+$('f-login').onsubmit=async function(ev){ev.preventDefault();if(busy)return;
+  var em=$('l-email').value.trim().toLowerCase(),pw=$('l-pass').value;
+  if(!okEmail(em))return say('Please enter a valid email address.');
+  if(!pw)return say('Please enter your password.');
+  if(!auth)return say('Connecting… please check your internet and try again.');
+  busy=true;var b=this.querySelector('.btn'),t=b.textContent;load(b,true,'Please wait…');say('');
+  try{
+    var u=(await auth.signInWithEmailAndPassword(em,pw)).user;
+    if(await isVerified(u)){flag(true);wipeLocal();location.reload();return}
+    try{await sendVerify(u,u.displayName)}catch(e){}
+    verifyScreen(u)
+  }catch(e){say(errTxt(e))}finally{busy=false;load(b,false,t)}};
+
+/* ---- forgot password ---- */
+$('f-forgot').onsubmit=async function(ev){ev.preventDefault();if(busy)return;var em=$('f-email').value.trim().toLowerCase();
+  if(!okEmail(em))return say('Please enter a valid email address.');
+  if(!auth)return say('Connecting… please check your internet and try again.');
+  busy=true;var b=this.querySelector('.btn'),t=b.textContent;load(b,true,'Please wait…');
+  try{await auth.sendPasswordResetEmail(em);say('If an account exists for this email, a reset link has been sent. Check Spam too.',true)}
+  catch(e){say(errTxt(e))}finally{busy=false;load(b,false,t)}};
+
+/* ---- logout ---- */
+async function doOut(reload){try{if(auth)await auth.signOut()}catch(e){}flag(false);wipeLocal();location.reload()}
+window.rcLogout=function(){doOut(true)};
+
+/* ---- profile screen (My profile) ---- */
+window.renderProf=function(){
+  var dt=$('dt'),db=$('db');if(!dt||!db)return;
+  try{applyProf()}catch(e){}
+  var p={};try{p=JSON.parse(localStorage.getItem('rc_prof'))||{}}catch(e){}
+  var a=acct(),u=auth&&auth.currentUser,real=u&&!u.isAnonymous,ver=!!(a.verified||(u&&u.emailVerified));
+  dt.textContent='My profile';db.innerHTML='';
+  var h=document.createElement('div');h.className='card phead';
+  h.innerHTML='<div class="av pav">'+esc((p.n||'S').trim().charAt(0).toUpperCase()||'S')+'</div><div class="grow"><b>'+esc(p.n||'Student')+'</b><div class="sub">'+esc(real?(u.email||''):'Not logged in')+'</div>'+(real?'<span class="tag">'+(ver?'Email verified':'Not verified')+'</span>':'')+'</div>';
+  db.appendChild(h);
+  var rows=[['Name',p.n||'Student'],['Class',p.c||'—'],['Roll no.',p.r||'—']];
+  if(real){rows.push(['Email',u.email||'—']);rows.push(['Mobile',a.phone?'+91 '+a.phone:'—'])}
+  rows.forEach(function(r){var d=document.createElement('div');d.className='card row';d.style.marginTop='8px';d.innerHTML='<div class="grow"><b>'+esc(r[0])+'</b></div><span class="sub pv">'+esc(r[1])+'</span>';db.appendChild(d)});
+  var act=document.createElement('div');act.className='pact';db.appendChild(act);
+  function btn(t,fn,cls){var b=document.createElement('button');b.className=cls||'sbtn';b.textContent=t;b.onclick=function(e){e.stopPropagation();fn(b)};act.appendChild(b);return b}
+  var form=document.createElement('div');db.appendChild(form);
+  function panel(title,fields,saveTxt,onSave){form.innerHTML='';var c=document.createElement('div');c.className='card';c.style.marginTop='12px';
+    var hb=document.createElement('b');hb.textContent=title;c.appendChild(hb);var w=document.createElement('div');w.className='pform';
+    var ins=fields.map(function(f){var i=document.createElement('input');i.className='pfield';i.type=f.type||'text';if(f.max)i.maxLength=f.max;i.value=f.v||'';if(f.ac)i.autocomplete=f.ac;if(f.im)i.inputMode=f.im;i.setAttribute('aria-label',f.l);var d=document.createElement('div'),l=document.createElement('label');l.textContent=f.l;d.appendChild(l);d.appendChild(i);w.appendChild(d);return i});
+    var m=document.createElement('div');m.className='amsg';m.hidden=true;m.setAttribute('role','status');
+    function note(t,ok){m.hidden=!t;m.textContent=t||'';m.className='amsg '+(t?(ok?'ok':'bad'):'')}
+    var sv=document.createElement('button');sv.className='btn';sv.textContent=saveTxt;
+    sv.onclick=async function(e){e.stopPropagation();sv.disabled=true;try{await onSave(ins.map(function(i){return i.value}),note)}catch(er){note(errTxt(er))}finally{sv.disabled=false}};
+    w.appendChild(sv);c.appendChild(w);c.appendChild(m);form.appendChild(c);ins[0].focus()}
+  btn('Edit profile',function(){
+    panel('Edit profile',[{l:'Your name',v:p.n,max:30,ac:'name'},{l:'Class and batch',v:p.c,max:30},{l:'Roll number',v:p.r,max:30}].concat(real?[{l:'Mobile number (10 digits)',v:a.phone,max:10,type:'tel',im:'numeric',ac:'tel-national'}]:[]),'Save',async function(v,note){
+      var n=v[0].trim();if(n.length<2)return note('Please enter your name.');
+      var ph=real?v[3].trim():'';if(real&&!okPhone(ph))return note('Enter a valid 10 digit mobile number.');
+      var q={};try{q=JSON.parse(localStorage.getItem('rc_prof'))||{}}catch(e){}q.n=n;q.c=v[1].trim();q.r=v[2].trim();lset('rc_prof',JSON.stringify(q));
+      if(real){var x=acct();x.phone=ph;setAcct(x);try{await u.updateProfile({displayName:n})}catch(e){}}
+      renderProf()})});
+  if(real&&!ver)btn('Verify email',async function(b){b.disabled=true;form.innerHTML='';
+    try{if(!useCode)await u.reload();if(auth.currentUser.emailVerified){await markVerified(auth.currentUser);renderProf();return}
+      await sendVerify(auth.currentUser,u.displayName);gate(true);verifyScreen(auth.currentUser)}
+    catch(e){var m=document.createElement('div');m.className='amsg bad';m.textContent=e&&e.code==='send-failed'?'Could not send the email. Please try again later.':errTxt(e);form.appendChild(m)}
+    finally{b.disabled=false}},'btn');
+  if(real)btn('Change password',function(){
+    panel('Change password',[{l:'Current password',type:'password',ac:'current-password'},{l:'New password (min 6)',type:'password',ac:'new-password'},{l:'Confirm new password',type:'password',ac:'new-password'}],'Update password',async function(v,note){
+      if(!v[0])return note('Enter your current password.');
+      if(v[1].length<6)return note('New password must be at least 6 characters.');
+      if(v[1]!==v[2])return note('New passwords do not match.');
+      await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,v[0]));
+      await u.updatePassword(v[1]);note('Password changed.',true)})});
+  if(real)btn('Logout',function(){if(confirm('Logout from this account?'))rcLogout()},'sbtn warn');
+  else btn('Login or sign up',function(){gate(true);show('login')},'btn')
+};
+
+/* ---- start: wait for Firebase, then follow the login state ---- */
+function boot(){
+  if(!window.firebase||!firebase.apps){setTimeout(boot,300);return}
+  var tries=boot.n=(boot.n||0)+1;
+  if(!firebase.apps.length){if(tries<40){setTimeout(boot,300);return}return}
+  try{auth=firebase.auth();try{rtdb=firebase.database()}catch(e){}}catch(e){return}
+  auth.onAuthStateChanged(async function(u){
+    if(!u)return;
+    if(u.isAnonymous){flag(false);gate(true);return}
+    if(await isVerified(u)){flag(true);gate(false)}
+    else{gate(true);if(!$('f-verify').classList.contains('on')&&!busy)verifyScreen(u)}
+  })
+}
+if(document.readyState==='complete')boot();else window.addEventListener('load',boot)
 })();
 </script>
 </body>
