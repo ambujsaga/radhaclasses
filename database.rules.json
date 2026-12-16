@@ -1,0 +1,58 @@
+{
+  "rules": {
+    "content": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'ADMIN_EMAIL_YAHAN'"
+    },
+    "courses": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'ADMIN_EMAIL_YAHAN'"
+    },
+    "gallery": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'ADMIN_EMAIL_YAHAN'"
+    },
+    "teachers": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'ADMIN_EMAIL_YAHAN'"
+    },
+    "settings": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'ADMIN_EMAIL_YAHAN'"
+    },
+    "ai": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'ADMIN_EMAIL_YAHAN'"
+    },
+    "users": {
+      ".read": "auth != null && auth.token.email === 'ADMIN_EMAIL_YAHAN'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "chatMeta": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "presence": {
+      ".read": "auth != null && auth.token.email === 'ADMIN_EMAIL_YAHAN'",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "userNotices": {
+      ".read": "auth != null && auth.token.email === 'ADMIN_EMAIL_YAHAN'",
+      ".write": "auth != null && auth.token.email === 'ADMIN_EMAIL_YAHAN'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}
