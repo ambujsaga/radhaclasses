@@ -987,7 +987,6 @@ const APP_VER='1.0.0';
 function envInfo(){const ua=navigator.userAgent,m=ua.match(/(?:Chrome|CriOS)\/(\d+)/);let sa=false;try{sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}catch(e){}const b=m&&!/Edg\/|OPR\//.test(ua)?'Chrome '+m[1]:'Browser';return b+' · application'}
 Object.assign(H,{'Edit profile':'प्रोफाइल एडिट करें','Change password':'पासवर्ड बदलें','Logout':'लॉग आउट','Sign out from this account':'इस अकाउंट से साइन आउट करें','Please login first.':'पहले लॉगिन करें।','Login or sign up':'लॉगिन या साइन अप'});
 const SET_ITEMS=[
-['Edit profile','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',()=>window.rcSetCard?window.rcSetCard('edit'):document.createElement('div')],
 ['Change password','<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',()=>window.rcSetCard?window.rcSetCard('pass'):document.createElement('div')],
 ['Exam countdown','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v3l2 1"/>',examCard],
 ['Study planner alert','<path d="M6 16v-5a6 6 0 1112 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',paCard],
@@ -2127,15 +2126,7 @@ window.rcLogout=function(){doOut(true)};
 window.rcSetCard=function(kind){
   var host=document.createElement('div'),u=auth&&auth.currentUser,real=!!(u&&!u.isAnonymous);
   function needLogin(t){var c=document.createElement('div');c.className='card sc';var h=document.createElement('b');h.textContent=t;c.appendChild(h);var d=document.createElement('div');d.className='sub';d.textContent='Please login first.';c.appendChild(d);var l=document.createElement('button');l.className='btn';l.style.marginTop='12px';l.textContent='Login or sign up';l.onclick=function(e){e.stopPropagation();gate(true);show('login')};c.appendChild(l);host.appendChild(c)}
-  if(kind==='edit'){
-    var p={};try{p=JSON.parse(localStorage.getItem('rc_prof'))||{}}catch(e){}var a=acct();
-    panel(host,'Edit profile',[{l:'Your name',v:p.n,max:30,ac:'name'},{l:'Class and batch',v:p.c,max:30},{l:'Roll number',v:p.r,max:30}].concat(real?[{l:'Mobile number (10 digits)',v:a.phone,max:10,type:'tel',im:'numeric',ac:'tel-national'}]:[]),'Save',async function(v,note){
-      var n=v[0].trim();if(n.length<2)return note('Please enter your name.');
-      var ph=real?v[3].trim():'';if(real&&!okPhone(ph))return note('Enter a valid 10 digit mobile number.');
-      var q={};try{q=JSON.parse(localStorage.getItem('rc_prof'))||{}}catch(e){}q.n=n;q.c=v[1].trim();q.r=v[2].trim();lset('rc_prof',JSON.stringify(q));
-      if(real){var x=acct();x.phone=ph;setAcct(x);try{await u.updateProfile({displayName:n})}catch(e){}}
-      try{applyProf()}catch(e){}note('Profile saved.',true)})
-  }else if(kind==='pass'){
+  if(kind==='pass'){
     if(!real)needLogin('Change password');else
     panel(host,'Change password',[{l:'Current password',type:'password',ac:'current-password'},{l:'New password (min 6)',type:'password',ac:'new-password'},{l:'Confirm new password',type:'password',ac:'new-password'}],'Update password',async function(v,note){
       if(!v[0])return note('Enter your current password.');
@@ -2165,6 +2156,13 @@ window.renderProf=function(){
   var act=document.createElement('div');act.className='pact';db.appendChild(act);
   function btn(t,fn,cls){var b=document.createElement('button');b.className=cls||'sbtn';b.textContent=t;b.onclick=function(e){e.stopPropagation();fn(b)};act.appendChild(b);return b}
   var form=document.createElement('div');db.appendChild(form);
+  btn('Edit profile',function(){
+    panel(form,'Edit profile',[{l:'Your name',v:p.n,max:30,ac:'name'},{l:'Class and batch',v:p.c,max:30},{l:'Roll number',v:p.r,max:30}].concat(real?[{l:'Mobile number (10 digits)',v:a.phone,max:10,type:'tel',im:'numeric',ac:'tel-national'}]:[]),'Save',async function(v,note){
+      var n=v[0].trim();if(n.length<2)return note('Please enter your name.');
+      var ph=real?v[3].trim():'';if(real&&!okPhone(ph))return note('Enter a valid 10 digit mobile number.');
+      var q={};try{q=JSON.parse(localStorage.getItem('rc_prof'))||{}}catch(e){}q.n=n;q.c=v[1].trim();q.r=v[2].trim();lset('rc_prof',JSON.stringify(q));
+      if(real){var x=acct();x.phone=ph;setAcct(x);try{await u.updateProfile({displayName:n})}catch(e){}}
+      renderProf()})});
   if(real&&!ver)btn('Verify email',async function(b){b.disabled=true;form.innerHTML='';
     try{if(!useCode)await u.reload();if(auth.currentUser.emailVerified){await markVerified(auth.currentUser);renderProf();return}
       await sendVerify(auth.currentUser,u.displayName);gate(true);verifyScreen(auth.currentUser)}
