@@ -2026,7 +2026,7 @@ $('s-phone').oninput=function(){this.value=this.value.replace(/\D/g,'').slice(0,
 $('v-code').oninput=function(){this.value=this.value.replace(/\D/g,'').slice(0,6)};
 
 /* ---- verification (code via EmailJS, or Firebase link) ---- */
-function startCool(){cool=30;clearInterval(coolT);var b=$('v-resend');b.disabled=true;
+function startCool(){cool=120;clearInterval(coolT);var b=$('v-resend');b.disabled=true;
   coolT=setInterval(function(){cool--;if(cool<=0){clearInterval(coolT);b.disabled=false;b.textContent='Resend'}else b.textContent='Resend in '+cool+'s'},1000);b.textContent='Resend in '+cool+'s'}
 async function sendVerify(u,name){
   if(useCode){
