@@ -766,7 +766,7 @@ if(!window.firebase)return;
 if(!firebase.apps.length)firebase.initializeApp(FBC);
 const auth=firebase.auth(),fs=firebase.firestore();let rtdb=null;try{rtdb=firebase.database()}catch(e){}
 const timer=setTimeout(()=>{if(!live)document.getElementById('gs').textContent='Live chat is slow to connect. Showing messages saved on this device.'},10000);
-let user=auth.currentUser;if(!user)user=(await auth.signInAnonymously()).user;
+let user=auth.currentUser;if(!user)user=await new Promise(r=>{const un=auth.onAuthStateChanged(u=>{un();r(u)})});if(!user)user=(await auth.signInAnonymously()).user;
 myId=user.uid;
 userNs={profiles:async ids=>{const o={};await Promise.all(ids.map(async i=>{try{const s=await rtdb.ref('profiles/'+i).once('value'),v=s.val();o[i]={name:(v&&v.name)||''}}catch(e){o[i]={name:''}}}));return o}};
 const ldb={collection:n=>({add:o=>fs.collection(n).add(o)}),doc:p=>({delete:()=>fs.doc(p).delete()})};
