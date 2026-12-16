@@ -8,7 +8,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script>try{var _r=document.documentElement,_p=localStorage.getItem('rc_theme'),_f=localStorage.getItem('rc_fs');if(_p&&_p!=='default')_r.setAttribute('data-pal',_p);if(_f==='s'||_f==='l')_r.setAttribute('data-fs',_f);if(localStorage.getItem('rc_rm')==='1')_r.setAttribute('data-rm','1');if(localStorage.getItem('rc_authed')!=='1')_r.setAttribute('data-gate','1')}catch(e){_r.setAttribute('data-gate','1')}</script>
+<script>try{var _r=document.documentElement,_p=localStorage.getItem('rc_theme'),_f=localStorage.getItem('rc_fs');if(_p&&_p!=='default')_r.setAttribute('data-pal',_p);if(_f==='s'||_f==='l')_r.setAttribute('data-fs',_f);if(localStorage.getItem('rc_rm')==='1')_r.setAttribute('data-rm','1')}catch(e){}</script>
 <style>
 :root{--bg:#faf7f2;--card:#fff;--ink:#1d2547;--mute:#6b7189;--line:#e8e3da;--brand:#27338a;--sun:#f5a524;--onbrand:#fff;--sh:0 -4px 20px rgba(29,37,71,.08)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12152b;--card:#1b2040;--ink:#eef0fb;--mute:#9aa1c4;--line:#2b3160;--brand:#7d8cff;--onbrand:#12152b;--sh:0 -4px 20px rgba(0,0,0,.4)}}
@@ -451,6 +451,7 @@ html[data-gate] .authov{display:block}
 <div id="app">
 <div class="authov" id="authov" role="dialog" aria-label="Login or sign up">
 <div class="aw">
+  <button type="button" class="alink" id="aback" style="margin-bottom:8px">‹ Back to home</button>
   <h1>Radha Classes</h1>
   <p class="sub">Login or create your account to continue</p>
   <div class="seg" id="atabs"><button type="button" class="opt on" data-t="login">Login</button><button type="button" class="opt" data-t="signup">Sign up</button></div>
@@ -715,7 +716,7 @@ document.getElementById('nback').onclick=closeN;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeN()});
 const al=document.getElementById('al'),t1=document.getElementById('t1');
 function hiTeacher(){const m=document.querySelector('main'),r=t1.getBoundingClientRect(),mr=m.getBoundingClientRect();m.scrollTo({top:m.scrollTop+r.top-mr.top-mr.height/2+r.height/2,behavior:'smooth'});t1.classList.remove('hl');void t1.offsetWidth;t1.classList.add('hl');setTimeout(()=>t1.classList.remove('hl'),3500)}
-document.getElementById('alok').onclick=e=>{e.stopPropagation();al.classList.remove('on');setTimeout(hiTeacher,250)};
+document.getElementById('alok').onclick=e=>{e.stopPropagation();al.classList.remove('on');if(al.dataset.auth){delete al.dataset.auth;const at=document.getElementById('alt');if(at&&window.__rcAlt!=null){at.textContent=window.__rcAlt;try{if(curLang==='hi')applyAll()}catch(_){}}if(window.rcAuthOpen)window.rcAuthOpen();return}setTimeout(hiTeacher,250)};
 document.querySelectorAll('.course').forEach(c=>{c.tabIndex=0;c.setAttribute('role','button');const tap=()=>{if(c.dataset.open){go(c.dataset.open);return}c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');setTimeout(()=>{c.classList.remove('shake');al.classList.add('on');document.getElementById('alok').focus()},520)};c.onclick=tap;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap()}}});
 const web=document.getElementById('web'),wf=document.getElementById('wf');let wOpened=false;
 function openWeb(){pop.classList.remove('on');if(!wOpened){wOpened=true;wf.onload=()=>web.classList.add('ready');setTimeout(()=>web.classList.add('ready'),3000);wf.src='https://sarkariresult.com.cm/'}web.classList.add('on');btns.forEach(x=>x.classList.remove('on'));mb.classList.add('on')}
@@ -2220,6 +2221,24 @@ async function handleLink(){
   linkPage('Your email has been verified','Opening Radha Classes...','Open Radha Classes');
   setTimeout(function(){location.replace(APP_URL)},1200);return true}
 
+/* ---- visitors see only Home; every other feature asks to sign up first ---- */
+try{Object.assign(H,{'Signup first':'पहले साइन अप करें','Back to home':'होम पर वापस जाएं'})}catch(e){}
+function isIn(){try{return localStorage.getItem('rc_authed')==='1'}catch(e){return false}}
+function needAuth(){var al=$('al'),at=$('alt');if(!al||!at)return;
+  if(!al.dataset.auth)window.__rcAlt=at.textContent;
+  at.textContent='Signup first';al.dataset.auth='1';
+  try{if(curLang==='hi')applyAll()}catch(e){}
+  al.classList.add('on');var ok=$('alok');if(ok)ok.focus()}
+window.rcAuthOpen=function(){var u=auth&&auth.currentUser;gate(true);
+  if(u&&!u.isAnonymous&&!isIn())verifyScreen(u);else show('signup')};
+$('aback').onclick=function(){say('');gate(false)};
+var LOCK='nav button:not([data-p="home"]):not(#ftn), #bell, .course, .mtile, #pop button, #tcl .card, #mtv button, .chip';
+function lockHit(e){if(isIn())return null;var t=e.target;if(!t||!t.closest||t.closest('#authov,#al'))return null;return t.closest(LOCK)}
+document.addEventListener('click',function(e){if(lockHit(e)){e.stopImmediatePropagation();e.preventDefault();needAuth()}},true);
+document.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&lockHit(e)){e.stopImmediatePropagation();e.preventDefault();needAuth()}},true);
+['pointerdown','mousedown','touchstart','contextmenu'].forEach(function(n){
+  document.addEventListener(n,function(e){var h=lockHit(e);if(h&&h.classList.contains('course')){e.stopImmediatePropagation();if(n==='contextmenu')e.preventDefault()}},true)});
+
 /* ---- start: wait for Firebase, then follow the login state ---- */
 function boot(){
   if(!window.firebase||!firebase.apps){setTimeout(boot,300);return}
@@ -2230,7 +2249,7 @@ function boot(){
   handleLink();
   auth.onAuthStateChanged(async function(u){
     if(!u)return;
-    if(u.isAnonymous){flag(false);gate(true);return}
+    if(u.isAnonymous){flag(false);return}
     if(await isVerified(u)){flag(true);gate(false)}
     else{gate(true);if(!$('f-verify').classList.contains('on')&&!busy)verifyScreen(u)}
   })
