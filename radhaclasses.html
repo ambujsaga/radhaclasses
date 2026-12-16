@@ -985,7 +985,10 @@ function langCard(){const c=document.createElement('div');c.className='card sc';
 var setSub=false;
 const APP_VER='1.0.0';
 function envInfo(){const ua=navigator.userAgent,m=ua.match(/(?:Chrome|CriOS)\/(\d+)/);let sa=false;try{sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}catch(e){}const b=m&&!/Edg\/|OPR\//.test(ua)?'Chrome '+m[1]:'Browser';return b+' · application'}
+Object.assign(H,{'Edit profile':'प्रोफाइल एडिट करें','Change password':'पासवर्ड बदलें','Logout':'लॉग आउट','Sign out from this account':'इस अकाउंट से साइन आउट करें','Please login first.':'पहले लॉगिन करें।','Login or sign up':'लॉगिन या साइन अप'});
 const SET_ITEMS=[
+['Edit profile','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',()=>window.rcSetCard?window.rcSetCard('edit'):document.createElement('div')],
+['Change password','<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',()=>window.rcSetCard?window.rcSetCard('pass'):document.createElement('div')],
 ['Exam countdown','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v3l2 1"/>',examCard],
 ['Study planner alert','<path d="M6 16v-5a6 6 0 1112 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',paCard],
 ['Text size','<path d="M3 19l5-13 5 13M5 14h6M15 19l3-8 3 8M16 17h4"/>',fsCard],
@@ -993,7 +996,8 @@ const SET_ITEMS=[
 ['Language','<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',langCard],
 ['Data','<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',dataCard],
 ['Reduce motion','<path d="M3 12h4l3-7 4 14 3-7h4"/>',rmCard],
-['Focus timer','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/>',timerCard]];
+['Focus timer','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/>',timerCard],
+['Logout','<path d="M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4"/><path d="M16 8l4 4-4 4M20 12H9"/>',()=>window.rcSetCard?window.rcSetCard('out'):document.createElement('div')]];
 function openSettings(){pop.classList.remove('on');setSub=false;dt.textContent='Settings';db.innerHTML='';SET_ITEMS.forEach(it=>{const b=document.createElement('button');b.className='setrow';b.innerHTML='<span class="sic"><svg viewBox="0 0 24 24">'+it[1]+'</svg></span><span class="stt"></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';b.querySelector('.stt').textContent=it[0];b.onclick=e=>{e.stopPropagation();openSetItem(it)};db.appendChild(b)});const vr=document.createElement('div');vr.className='ver nolang';vr.innerHTML='<div class="vs">Version '+APP_VER+'</div><div class="vs env"></div>';vr.querySelector('.env').textContent=envInfo();db.appendChild(vr);const lk=document.createElement('a'),im2=document.createElement('img');lk.className='rlogo nolang';lk.href='https://reeworld.vercel.app';lk.target='_blank';lk.rel='noopener noreferrer';lk.setAttribute('aria-label','ree');im2.src='https://i.ibb.co/nsp6zWrn/IMG-20261208-110335.png';im2.alt='ree';im2.onerror=()=>{im2.style.display='none'};lk.appendChild(im2);db.appendChild(lk);go('detail');mb.classList.add('on')}
 function openSetItem(it){dt.textContent=it[0];db.innerHTML='';db.appendChild(it[2]());setSub=true;document.querySelector('main').scrollTop=0}
 applyAll();
@@ -2111,6 +2115,40 @@ $('f-forgot').onsubmit=async function(ev){ev.preventDefault();if(busy)return;var
 async function doOut(reload){try{if(auth)await auth.signOut()}catch(e){}flag(false);wipeLocal();location.reload()}
 window.rcLogout=function(){doOut(true)};
 
+  function panel(form,title,fields,saveTxt,onSave){form.innerHTML='';var c=document.createElement('div');c.className='card';c.style.marginTop='12px';
+    var hb=document.createElement('b');hb.textContent=title;c.appendChild(hb);var w=document.createElement('div');w.className='pform';
+    var ins=fields.map(function(f){var i=document.createElement('input');i.className='pfield';i.type=f.type||'text';if(f.max)i.maxLength=f.max;i.value=f.v||'';if(f.ac)i.autocomplete=f.ac;if(f.im)i.inputMode=f.im;i.setAttribute('aria-label',f.l);var d=document.createElement('div'),l=document.createElement('label');l.textContent=f.l;d.appendChild(l);d.appendChild(i);w.appendChild(d);return i});
+    var m=document.createElement('div');m.className='amsg';m.hidden=true;m.setAttribute('role','status');
+    function note(t,ok){m.hidden=!t;m.textContent=t||'';m.className='amsg '+(t?(ok?'ok':'bad'):'')}
+    var sv=document.createElement('button');sv.className='btn';sv.textContent=saveTxt;
+    sv.onclick=async function(e){e.stopPropagation();sv.disabled=true;try{await onSave(ins.map(function(i){return i.value}),note)}catch(er){note(errTxt(er))}finally{sv.disabled=false}};
+    w.appendChild(sv);c.appendChild(w);c.appendChild(m);form.appendChild(c);ins[0].focus()}
+
+window.rcSetCard=function(kind){
+  var host=document.createElement('div'),u=auth&&auth.currentUser,real=!!(u&&!u.isAnonymous);
+  function needLogin(t){var c=document.createElement('div');c.className='card sc';var h=document.createElement('b');h.textContent=t;c.appendChild(h);var d=document.createElement('div');d.className='sub';d.textContent='Please login first.';c.appendChild(d);var l=document.createElement('button');l.className='btn';l.style.marginTop='12px';l.textContent='Login or sign up';l.onclick=function(e){e.stopPropagation();gate(true);show('login')};c.appendChild(l);host.appendChild(c)}
+  if(kind==='edit'){
+    var p={};try{p=JSON.parse(localStorage.getItem('rc_prof'))||{}}catch(e){}var a=acct();
+    panel(host,'Edit profile',[{l:'Your name',v:p.n,max:30,ac:'name'},{l:'Class and batch',v:p.c,max:30},{l:'Roll number',v:p.r,max:30}].concat(real?[{l:'Mobile number (10 digits)',v:a.phone,max:10,type:'tel',im:'numeric',ac:'tel-national'}]:[]),'Save',async function(v,note){
+      var n=v[0].trim();if(n.length<2)return note('Please enter your name.');
+      var ph=real?v[3].trim():'';if(real&&!okPhone(ph))return note('Enter a valid 10 digit mobile number.');
+      var q={};try{q=JSON.parse(localStorage.getItem('rc_prof'))||{}}catch(e){}q.n=n;q.c=v[1].trim();q.r=v[2].trim();lset('rc_prof',JSON.stringify(q));
+      if(real){var x=acct();x.phone=ph;setAcct(x);try{await u.updateProfile({displayName:n})}catch(e){}}
+      try{applyProf()}catch(e){}note('Profile saved.',true)})
+  }else if(kind==='pass'){
+    if(!real)needLogin('Change password');else
+    panel(host,'Change password',[{l:'Current password',type:'password',ac:'current-password'},{l:'New password (min 6)',type:'password',ac:'new-password'},{l:'Confirm new password',type:'password',ac:'new-password'}],'Update password',async function(v,note){
+      if(!v[0])return note('Enter your current password.');
+      if(v[1].length<6)return note('New password must be at least 6 characters.');
+      if(v[1]!==v[2])return note('New passwords do not match.');
+      await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,v[0]));
+      await u.updatePassword(v[1]);note('Password changed.',true)})
+  }else{
+    if(!real)needLogin('Logout');else{var c=document.createElement('div');c.className='card sc';var h=document.createElement('b');h.textContent='Logout';c.appendChild(h);var d=document.createElement('div');d.className='sub';d.textContent='Sign out from this account';c.appendChild(d);
+      var lb=document.createElement('button');lb.className='sbtn warn';lb.textContent='Logout';lb.onclick=function(e){e.stopPropagation();if(confirm('Logout from this account?'))rcLogout()};c.appendChild(lb);host.appendChild(c)}
+  }
+  return host};
+
 /* ---- profile screen (My profile) ---- */
 window.renderProf=function(){
   var dt=$('dt'),db=$('db');if(!dt||!db)return;
@@ -2127,35 +2165,12 @@ window.renderProf=function(){
   var act=document.createElement('div');act.className='pact';db.appendChild(act);
   function btn(t,fn,cls){var b=document.createElement('button');b.className=cls||'sbtn';b.textContent=t;b.onclick=function(e){e.stopPropagation();fn(b)};act.appendChild(b);return b}
   var form=document.createElement('div');db.appendChild(form);
-  function panel(title,fields,saveTxt,onSave){form.innerHTML='';var c=document.createElement('div');c.className='card';c.style.marginTop='12px';
-    var hb=document.createElement('b');hb.textContent=title;c.appendChild(hb);var w=document.createElement('div');w.className='pform';
-    var ins=fields.map(function(f){var i=document.createElement('input');i.className='pfield';i.type=f.type||'text';if(f.max)i.maxLength=f.max;i.value=f.v||'';if(f.ac)i.autocomplete=f.ac;if(f.im)i.inputMode=f.im;i.setAttribute('aria-label',f.l);var d=document.createElement('div'),l=document.createElement('label');l.textContent=f.l;d.appendChild(l);d.appendChild(i);w.appendChild(d);return i});
-    var m=document.createElement('div');m.className='amsg';m.hidden=true;m.setAttribute('role','status');
-    function note(t,ok){m.hidden=!t;m.textContent=t||'';m.className='amsg '+(t?(ok?'ok':'bad'):'')}
-    var sv=document.createElement('button');sv.className='btn';sv.textContent=saveTxt;
-    sv.onclick=async function(e){e.stopPropagation();sv.disabled=true;try{await onSave(ins.map(function(i){return i.value}),note)}catch(er){note(errTxt(er))}finally{sv.disabled=false}};
-    w.appendChild(sv);c.appendChild(w);c.appendChild(m);form.appendChild(c);ins[0].focus()}
-  btn('Edit profile',function(){
-    panel('Edit profile',[{l:'Your name',v:p.n,max:30,ac:'name'},{l:'Class and batch',v:p.c,max:30},{l:'Roll number',v:p.r,max:30}].concat(real?[{l:'Mobile number (10 digits)',v:a.phone,max:10,type:'tel',im:'numeric',ac:'tel-national'}]:[]),'Save',async function(v,note){
-      var n=v[0].trim();if(n.length<2)return note('Please enter your name.');
-      var ph=real?v[3].trim():'';if(real&&!okPhone(ph))return note('Enter a valid 10 digit mobile number.');
-      var q={};try{q=JSON.parse(localStorage.getItem('rc_prof'))||{}}catch(e){}q.n=n;q.c=v[1].trim();q.r=v[2].trim();lset('rc_prof',JSON.stringify(q));
-      if(real){var x=acct();x.phone=ph;setAcct(x);try{await u.updateProfile({displayName:n})}catch(e){}}
-      renderProf()})});
   if(real&&!ver)btn('Verify email',async function(b){b.disabled=true;form.innerHTML='';
     try{if(!useCode)await u.reload();if(auth.currentUser.emailVerified){await markVerified(auth.currentUser);renderProf();return}
       await sendVerify(auth.currentUser,u.displayName);gate(true);verifyScreen(auth.currentUser)}
     catch(e){var m=document.createElement('div');m.className='amsg bad';m.textContent=e&&e.code==='send-failed'?'Could not send the email. Please try again later.':errTxt(e);form.appendChild(m)}
     finally{b.disabled=false}},'btn');
-  if(real)btn('Change password',function(){
-    panel('Change password',[{l:'Current password',type:'password',ac:'current-password'},{l:'New password (min 6)',type:'password',ac:'new-password'},{l:'Confirm new password',type:'password',ac:'new-password'}],'Update password',async function(v,note){
-      if(!v[0])return note('Enter your current password.');
-      if(v[1].length<6)return note('New password must be at least 6 characters.');
-      if(v[1]!==v[2])return note('New passwords do not match.');
-      await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,v[0]));
-      await u.updatePassword(v[1]);note('Password changed.',true)})});
-  if(real)btn('Logout',function(){if(confirm('Logout from this account?'))rcLogout()},'sbtn warn');
-  else btn('Login or sign up',function(){gate(true);show('login')},'btn')
+  if(!real)btn('Login or sign up',function(){gate(true);show('login')},'btn')
 };
 
 /* ---- start: wait for Firebase, then follow the login state ---- */
