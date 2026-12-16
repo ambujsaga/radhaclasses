@@ -2352,5 +2352,88 @@ greet();
 }catch(e){}
 })();
 </script>
+<script>
+/* ===== Add-on: live presence, student info for admin, personal notifications. Old code is not changed. ===== */
+(function(){
+try{
+var uid=null,db=null,key=null,pres=null,conn=false,mine=[],base=0,offN=null,obs=null;
+var NP=document.querySelector('.npanel'),badge=document.getElementById('nbadge'),bell=document.getElementById('bell'),sheet=document.getElementById('ns');
+if(!NP||!badge||!bell||!sheet)return;
+function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function put(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function seenKey(){return 'rc_mine_seen_'+uid}
+function newest(){return mine.length?(+mine[0].ts||0):0}
+function unread(){var s=+get(seenKey())||0;return mine.filter(function(n){return (+n.ts||0)>s}).length}
+function setBadge(){var c=base+unread();if(badge.textContent!==String(c))badge.textContent=c;badge.hidden=c===0}
+function markSeen(){if(uid&&newest())put(seenKey(),String(newest()))}
+
+/* draw personal notifications above the common ones */
+function paint(){
+  if(obs){if(obs.takeRecords().length)base=badge.hidden?0:(+badge.textContent||0);obs.disconnect()}
+  NP.querySelectorAll('.rc-mine').forEach(function(n){n.remove()});
+  var first=NP.querySelector('.nitem');
+  if(first&&!first.querySelector('b'))first.style.display=mine.length?'none':'';  /* "No notifications yet" */
+  mine.slice(0,30).forEach(function(d){
+    var e=document.createElement('div');e.className='nitem rc-mine nolang';
+    var ic=document.createElement('div');ic.className='nic';var dot=document.createElement('i');dot.style.background='#f5a524';ic.appendChild(dot);
+    var g=document.createElement('div');g.className='grow';var b=document.createElement('b');b.textContent=d.title||'';g.appendChild(b);
+    function sub(t){var x=document.createElement('div');x.className='sub';x.textContent=t;g.appendChild(x)}
+    if(d.sub)sub(d.sub);
+    if(/^https?:\/\//i.test(d.url||'')){sub('Tap to open the link');e.style.cursor='pointer';e.onclick=function(){window.open(d.url,'_blank','noopener')}}
+    sub('Only for you · '+new Date(+d.ts||Date.now()).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}));
+    e.appendChild(ic);e.appendChild(g);NP.insertBefore(e,first)
+  });
+  if(obs)obs.observe(NP,{childList:true})
+}
+/* the old code redraws the list when common notifications change: add ours again */
+obs=new MutationObserver(function(){base=badge.hidden?0:(+badge.textContent||0);paint();if(sheet.classList.contains('on')){markSeen();base=0}setBadge()});
+base=badge.hidden?0:(+badge.textContent||0);
+obs.observe(NP,{childList:true});
+bell.addEventListener('click',function(){setTimeout(function(){if(sheet.classList.contains('on')){markSeen();base=0;badge.hidden=true}},0)});
+
+/* presence: one entry per open tab/phone, removed by Firebase when it disconnects */
+function online(){
+  if(!uid||!conn||document.hidden)return;
+  try{
+    if(!key)key=db.ref('presence/'+uid+'/c').push().key;
+    var r=db.ref('presence/'+uid+'/c/'+key),l=db.ref('presence/'+uid+'/last'),T=firebase.database.ServerValue.TIMESTAMP;
+    r.onDisconnect().remove();l.onDisconnect().set(T);
+    r.set(true).catch(function(){});l.set(T).catch(function(){})
+  }catch(e){}
+}
+function offline(){
+  if(!uid||!key)return;
+  try{db.ref('presence/'+uid+'/c/'+key).remove().catch(function(){});db.ref('presence/'+uid+'/last').set(firebase.database.ServerValue.TIMESTAMP).catch(function(){})}catch(e){}
+}
+document.addEventListener('visibilitychange',function(){if(document.hidden)offline();else online()});
+
+/* extra data the admin panel shows */
+function sendInfo(u){
+  if(!uid||uid!==u.uid)return;
+  var d={email:u.email||'',name:u.displayName||'',joined:Date.parse(u.metadata&&u.metadata.creationTime)||0,verified:!!u.emailVerified,mcq:(get('rc_mcq_hist')||'').slice(0,4000),pins:(get('rc_pins')||'').slice(0,1000),lang:get('rc_lang')||'en'};
+  db.ref('users/'+uid+'/info').set(d).catch(function(){})
+}
+function stop(){offline();if(offN){offN();offN=null}uid=null;key=null;mine=[];paint();setBadge()}
+function start(u){
+  if(uid===u.uid)return;stop();uid=u.uid;
+  var r=db.ref('userNotices/'+uid);
+  var cb=r.on('value',function(s){
+    var o=s.val()||{};mine=Object.keys(o).map(function(k){return o[k]}).sort(function(a,b){return (+b.ts||0)-(+a.ts||0)});
+    paint();if(sheet.classList.contains('on')){markSeen();base=0;badge.hidden=true}else setBadge()
+  },function(){});
+  offN=function(){r.off('value',cb)};
+  online();setTimeout(function(){sendInfo(u)},4000)
+}
+var tries=0;(function wait(){
+  if(window.firebase&&firebase.apps&&firebase.apps.length){
+    db=firebase.database();
+    db.ref('.info/connected').on('value',function(s){conn=s.val()===true;if(conn)online()});
+    /* onIdTokenChanged also fires when a guest account becomes a signed-up account */
+    firebase.auth().onIdTokenChanged(function(u){if(u&&!u.isAnonymous)start(u);else if(uid)stop()})
+  }else if(++tries<60)setTimeout(wait,500)
+})();
+}catch(e){}
+})();
+</script>
 </body>
 </html>
