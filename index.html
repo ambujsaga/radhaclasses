@@ -558,7 +558,7 @@ document.getElementById('rcpwa-web').onclick=function(e){
 show();
 
 if('serviceWorker' in navigator)window.addEventListener('load',function(){
-  navigator.serviceWorker.getRegistration().then(function(r){if(!r)return navigator.serviceWorker.register('sw.js')}).catch(function(){})
+  navigator.serviceWorker.getRegistration().then(function(r){return navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})}).catch(function(){})
 });
 
 /* ---- app upar se khule: jab tak user khud touch na kare, page top par rahe ---- */
@@ -898,7 +898,7 @@ const FBC={apiKey:"AIzaSyAt1pmKNk40kzKcEZdZICUJ4qO0ygmA-Jo",authDomain:"radha-cl
 await new Promise(r=>document.readyState==='complete'?r():window.addEventListener('load',r));
 if(!window.firebase)return;
 if(!firebase.apps.length)firebase.initializeApp(FBC);
-const auth=firebase.auth(),fs=firebase.firestore();let rtdb=null;try{rtdb=firebase.database()}catch(e){}
+const auth=firebase.auth(),fs=firebase.firestore();try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}let rtdb=null;try{rtdb=firebase.database()}catch(e){}
 const timer=setTimeout(()=>{if(!live)document.getElementById('gs').textContent='Live chat is slow to connect. Showing messages saved on this device.'},10000);
 let user=auth.currentUser;if(!user)user=await new Promise(r=>{const un=auth.onAuthStateChanged(u=>{un();r(u)})});if(!user)user=(await auth.signInAnonymously()).user;
 myId=user.uid;
@@ -906,8 +906,9 @@ userNs={profiles:async ids=>{const o={};await Promise.all(ids.map(async i=>{try{
 const ldb={collection:n=>({add:o=>fs.collection(n).add(o)}),doc:p=>({delete:()=>fs.doc(p).delete()})};
 /* --- online sync of profile, planner, goal, exam --- */
 const SYNC=['rc_prof','rc_goal','rc_exam','rc_plan','rc_acct'];let pt=null;
-function cloudPush(){clearTimeout(pt);pt=setTimeout(()=>{const d={updated:Date.now()};SYNC.forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)d[k]=v}catch(e){}});if(rtdb)rtdb.ref('users/'+myId).update(d).catch(()=>{});let n='';try{n=(JSON.parse(localStorage.getItem('rc_prof'))||{}).n||''}catch(e){}if(rtdb)rtdb.ref('profiles/'+myId).set({name:String(n).slice(0,30)}).catch(()=>{})},1200)}
-try{const s=rtdb?await rtdb.ref('users/'+myId).once('value'):null;const d=s?s.val():null;if(d){SYNC.forEach(k=>{if(typeof d[k]==='string'){try{localStorage.setItem(k,d[k])}catch(e){}}});try{plan=pload()}catch(e){}try{applyProf()}catch(e){}try{updExam()}catch(e){}try{if(document.getElementById('splan').classList.contains('on'))renderPlan()}catch(e){}}else cloudPush()}catch(e){}
+function cloudPush(){try{localStorage.setItem('rcoff_dirty','1')}catch(e){}clearTimeout(pt);pt=setTimeout(()=>{const d={updated:Date.now()};SYNC.forEach(k=>{try{const v=localStorage.getItem(k);if(v!==null)d[k]=v}catch(e){}});if(rtdb)rtdb.ref('users/'+myId).update(d).then(()=>{try{localStorage.removeItem('rcoff_dirty')}catch(e){}}).catch(()=>{});let n='';try{n=(JSON.parse(localStorage.getItem('rc_prof'))||{}).n||''}catch(e){}if(rtdb)rtdb.ref('profiles/'+myId).set({name:String(n).slice(0,30)}).catch(()=>{})},1200)}
+try{let _to=false;const s=rtdb?await Promise.race([rtdb.ref('users/'+myId).once('value'),new Promise(r=>setTimeout(()=>{_to=true;r(null)},navigator.onLine?8000:0))]):null;const d=s?s.val():null;let _dirty=false;try{_dirty=localStorage.getItem('rcoff_dirty')==='1'}catch(e){}if(d&&_dirty)cloudPush();else if(d){SYNC.forEach(k=>{if(typeof d[k]==='string'){try{localStorage.setItem(k,d[k])}catch(e){}}});try{plan=pload()}catch(e){}try{applyProf()}catch(e){}try{updExam()}catch(e){}try{if(document.getElementById('splan').classList.contains('on'))renderPlan()}catch(e){}}else if(!_to)cloudPush()}catch(e){}
+window.addEventListener('online',()=>{try{if(localStorage.getItem('rcoff_dirty')==='1')cloudPush()}catch(e){}});
 try{const u0=auth.currentUser;let nm='';try{nm=(JSON.parse(localStorage.getItem('rc_prof'))||{}).n||''}catch(e){}if(!nm&&u0&&!u0.isAnonymous)nm=u0.displayName||'';if(nm&&rtdb&&u0&&!u0.isAnonymous)rtdb.ref('profiles/'+myId).set({name:String(nm).slice(0,30)}).catch(()=>{})}catch(e){}
 const _lset=window.lset,_psave=window.psave;
 window.lset=function(k,v){_lset(k,v);if(SYNC.indexOf(k)>=0)cloudPush()};
@@ -2524,6 +2525,74 @@ var tries=0;(function wait(){
     firebase.auth().onIdTokenChanged(function(u){if(u&&!u.isAnonymous)start(u);else if(uid)stop()})
   }else if(++tries<60)setTimeout(wait,500)
 })();
+}catch(e){}
+})();
+</script>
+<script>
+/* ===== Offline mode (WhatsApp jaisa): online data local me save hota hai, offline me wahi last data dikhta hai. Add-on only. ===== */
+(function(){
+if(window.__RC_DESKTOP)return;
+try{
+var DBN='rc_offline',ST='kv',idb=null,idbP=null;
+function open(){if(idbP)return idbP;idbP=new Promise(function(res){try{var r=indexedDB.open(DBN,1);r.onupgradeneeded=function(){r.result.createObjectStore(ST)};r.onsuccess=function(){idb=r.result;res(idb)};r.onerror=function(){res(null)}}catch(e){res(null)}});return idbP}
+function put(k,v){open().then(function(d){if(!d)return;try{d.transaction(ST,'readwrite').objectStore(ST).put({v:v,t:Date.now()},k)}catch(e){}})}
+function get(k){return open().then(function(d){return new Promise(function(res){if(!d)return res(undefined);try{var q=d.transaction(ST).objectStore(ST).get(k);q.onsuccess=function(){res(q.result?{v:q.result.v}:undefined)};q.onerror=function(){res(undefined)}}catch(e){res(undefined)}})})}
+function pathOf(ref){try{return decodeURIComponent(String(ref).replace(/^https?:\/\/[^\/]+\/?/,''))}catch(e){return ''}}
+/* kya cache karna hai: content, courses, gallery, teachers, settings, chatMeta, userNotices, profiles. Nahi: ai (key), presence, .info, users */
+function okOn(p){return !!p&&!/^(ai|presence|users)(\/|$)|\.info/.test(p)}
+function okOnce(p){return /^profiles\//.test(p)}
+function snap(ref,val){
+  var has=val!==null&&val!==undefined;
+  return {key:ref&&ref.key,ref:ref,exists:function(){return has},val:function(){return val},exportVal:function(){return val},
+    hasChildren:function(){return has&&typeof val==='object'&&Object.keys(val).length>0},numChildren:function(){return has&&typeof val==='object'?Object.keys(val).length:0},
+    child:function(c){var v=val;String(c).split('/').forEach(function(k){v=v&&typeof v==='object'?v[k]:undefined});return snap(ref&&ref.child?ref.child(c):null,v===undefined?null:v)},
+    forEach:function(fn){if(!has||typeof val!=='object')return false;return Object.keys(val).some(function(k){return fn(snap(ref&&ref.child?ref.child(k):null,val[k]))===true})},
+    toJSON:function(){return val}}
+}
+function patch(){
+  var R=firebase.database.Reference.prototype,P=R;
+  var onOwner=P,onceOwner=P;
+  while(onOwner&&!Object.prototype.hasOwnProperty.call(onOwner,'on'))onOwner=Object.getPrototypeOf(onOwner);
+  while(onceOwner&&!Object.prototype.hasOwnProperty.call(onceOwner,'once'))onceOwner=Object.getPrototypeOf(onceOwner);
+  if(onOwner&&!onOwner.__rcoff){
+    var _on=onOwner.on;onOwner.__rcoff=1;
+    onOwner.on=function(ev,cb){
+      var self=this,args=arguments;
+      if(ev!=='value'||typeof cb!=='function')return _on.apply(self,args);
+      var p=pathOf(self);if(!okOn(p))return _on.apply(self,args);
+      var key='v:'+p,got=false;
+      var w=function(sn){got=true;try{put(key,sn.val())}catch(e){}return cb.apply(this,arguments)};
+      var a=[].slice.call(args);a[1]=w;
+      var out=_on.apply(self,a);
+      /* real data na aaye (offline/slow) to last saved data dikhao */
+      setTimeout(function(){get(key).then(function(h){if(got||!h)return;got=true;try{cb.call(a[3]&&typeof a[2]!=='function'?a[2]:undefined,snap(self,h.v))}catch(e){}})},navigator.onLine?1500:0);
+      return out
+    }
+  }
+  if(onceOwner&&!onceOwner.__rcoff2){
+    var _once=onceOwner.once;onceOwner.__rcoff2=1;
+    onceOwner.once=function(ev){
+      var self=this,args=arguments,p=pathOf(self);
+      if(ev!=='value'||args.length>1||!okOnce(p))return _once.apply(self,args);
+      var key='v:'+p;
+      return new Promise(function(res,rej){
+        var done=false;
+        _once.call(self,'value').then(function(s){done=true;try{put(key,s.val())}catch(e){}res(s)},function(e){if(done)return;get(key).then(function(h){if(done)return;done=true;if(h)res(snap(self,h.v));else rej(e)})});
+        setTimeout(function(){if(done)return;get(key).then(function(h){if(done||!h)return;done=true;res(snap(self,h.v))})},navigator.onLine?4000:300)
+      })
+    }
+  }
+}
+(function wait(n){if(window.firebase&&firebase.database&&firebase.database.Reference){try{patch()}catch(e){}}else if(n<400)setTimeout(function(){wait(n+1)},25)})(0);
+
+/* chhota "Offline" pill */
+var st=document.createElement('style');
+st.textContent='#rcoffpill{position:fixed;left:50%;transform:translate(-50%,-140%);top:calc(8px + env(safe-area-inset-top,0px));z-index:99999;background:var(--ink,#1d2547);color:var(--bg,#fff);font:600 12px/1 system-ui,sans-serif;padding:7px 12px;border-radius:99px;box-shadow:0 2px 10px rgba(0,0,0,.25);transition:transform .25s;pointer-events:none;white-space:nowrap}#rcoffpill.on{transform:translate(-50%,0)}';
+document.head.appendChild(st);
+var pill=document.createElement('div');pill.id='rcoffpill';pill.setAttribute('role','status');document.body.appendChild(pill);
+var hideT=null;
+function upd(){clearTimeout(hideT);if(!navigator.onLine){pill.textContent='Offline · showing saved data';pill.classList.add('on')}else if(pill.classList.contains('on')){pill.textContent='Back online';hideT=setTimeout(function(){pill.classList.remove('on')},1800)}}
+window.addEventListener('offline',upd);window.addEventListener('online',upd);upd();
 }catch(e){}
 })();
 </script>
