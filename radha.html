@@ -215,5 +215,80 @@ async function boot(){
 }
 boot();
 </script>
+<script>
+/* ===== Add-on: Students tab (live data, active count, personal notification). Old code is not changed. ===== */
+(function(){
+TYPES.students={n:'Students',students:1};
+let U={},P={},N={},open=null,q='',err='',offs2=[],started=false;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const js=(s,d)=>{try{const v=JSON.parse(s);return v==null?d:v}catch(e){return d}};
+const dt=t=>t?new Date(t).toLocaleString([],{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'—';
+function students(){
+ return Object.keys(U).map(id=>{const d=U[id]||{},i=d.info||{},a=js(d.rc_acct,{}),p=js(d.rc_prof,{}),pr=P[id]||{};
+  return{id,d,i,a,p,email:a.email||i.email||'',name:p.n||i.name||'Student',on:!!(pr.c&&Object.keys(pr.c).length),last:pr.last||d.updated||0}})
+  .filter(s=>s.email).sort((x,y)=>(y.on-x.on)||(y.last-x.last))}
+const status=s=>s.on?'🟢 Active now':'Last seen: '+dt(s.last);
+function row(parent,label,value){const r=el('div','item'),t=el('div','t');t.appendChild(el('b','',value||'—'));t.appendChild(el('div','sub',label));r.appendChild(t);parent.appendChild(r)}
+
+function paintList(){
+ const L=students(),box=$('stRows');$('stCount').textContent='Signed up: '+L.length+'  ·  🟢 Active now: '+L.filter(s=>s.on).length;
+ box.innerHTML='';const f=L.filter(s=>(s.name+' '+s.email+' '+(s.a.phone||'')+' '+(s.p.c||'')).toLowerCase().includes(q.toLowerCase()));
+ if(!f.length){box.appendChild(el('div','sub',err||(L.length?'No match.':'No signed-up students yet.')));return}
+ f.forEach(s=>{const r=el('div','item'),t=el('div','t'),a=el('div','acts'),b=el('button','ghost','Open');
+  t.appendChild(el('b','',s.name+(s.p.c?' · '+s.p.c:'')));t.appendChild(el('div','sub',s.email+(s.a.phone?' · '+s.a.phone:'')));t.appendChild(el('div','sub',status(s)));
+  b.onclick=()=>{open=s.id;$('list').innerHTML='';paintStudents()};a.appendChild(b);r.appendChild(t);r.appendChild(a);box.appendChild(r)})}
+
+function paintData(){
+ const s=students().find(x=>x.id===open);if(!s){open=null;$('list').innerHTML='';paintStudents();return}
+ const box=$('stData');box.innerHTML='';
+ const e=js(s.d.rc_exam,{}),plan=js(s.d.rc_plan,[]),mcq=js(s.i.mcq,[]),days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+ row(box,'Status',status(s));row(box,'Name',s.name);row(box,'Email',s.email);row(box,'Mobile',s.a.phone?'+91 '+s.a.phone:'');
+ row(box,'Class / batch',s.p.c);row(box,'Roll number',s.p.r);row(box,'Email verified',(s.a.verified||s.i.verified)?'Yes':'No');
+ row(box,'Signed up on',dt(s.i.joined));row(box,'Daily study goal',s.d.rc_goal?s.d.rc_goal+' hours':'');
+ row(box,'Exam',e.d?(e.n||'Exam')+' · '+e.d:'');
+ row(box,'Study planner ('+plan.length+')',plan.map(t=>(days[t.day]||'')+' '+(t.time||'')+' '+(t.subj||'')+' - '+(t.title||'')+(t.done?' ✓':'')).join('\n'));
+ row(box,'MCQ practice scores',(Array.isArray(mcq)?mcq:[]).slice(0,20).map(m=>(m.sub||'')+(m.topic?' ('+m.topic+')':'')+' '+m.score+'/'+m.n).join('\n'));
+ row(box,'Student ID',s.id);
+ box.querySelectorAll('b').forEach(b=>b.style.whiteSpace='pre-line')}
+
+function paintSent(){
+ const box=$('stSent');box.innerHTML='';const o=N[open]||{},ks=Object.keys(o).sort((a,b)=>(o[b].ts||0)-(o[a].ts||0));
+ if(!ks.length){box.appendChild(el('div','sub','Nothing sent to this student yet.'));return}
+ ks.forEach(k=>{const n=o[k],r=el('div','item'),t=el('div','t'),a=el('div','acts'),x=el('button','ghost del','Delete'),id=open;
+  t.appendChild(el('b','',n.title||''));t.appendChild(el('div','sub',(n.sub?n.sub+' · ':'')+dt(n.ts)));
+  x.onclick=async()=>{if(!confirm('Delete this notification?'))return;try{await db.ref('userNotices/'+id+'/'+k).remove();toast('Deleted')}catch(e){toast('Could not delete')}};
+  a.appendChild(x);r.appendChild(t);r.appendChild(a);box.appendChild(r)})}
+
+function paintStudents(){
+ if(cur!=='students')return;
+ $('lt').textContent=open?'Student details':'Students';const l=$('list');
+ if(!open){
+  if(!$('stRows')){l.innerHTML='';const c=el('b');c.id='stCount';const i=el('input');i.type='search';i.placeholder='Search name, email, mobile, class';i.value=q;i.style.margin='10px 0';i.oninput=()=>{q=i.value;paintList()};const w=el('div');w.id='stRows';l.append(c,i,w)}
+  paintList();return}
+ if(!$('stData')){
+  l.innerHTML='';const id=open,back=el('button','ghost','← All students');back.onclick=()=>{open=null;l.innerHTML='';paintStudents()};
+  const form=el('div');form.appendChild(el('h2','','Send notification to this student only'));
+  const mk=(tag,lab,max)=>{form.appendChild(el('label','',lab));const i=el(tag);i.maxLength=max;i.setAttribute('aria-label',lab);form.appendChild(i);return i};
+  const ti=mk('input','Title *',120),ms=mk('textarea','Message',500),ur=mk('input','Link (optional)',300),go=el('button','btn','Send notification'),er=el('div','err');
+  go.onclick=async()=>{const title=ti.value.trim(),url=ur.value.trim();if(!title){er.textContent='Title is required';return}if(!okUrl(url)){er.textContent='Link must start with http:// or https://';return}
+   go.disabled=true;er.textContent='';try{await db.ref('userNotices/'+id).push({title,sub:ms.value.trim(),url,ts:Date.now()});ti.value=ms.value=ur.value='';toast('Notification sent')}catch(e){er.textContent=perm(e)?'Permission denied. Publish the new database rules first.':'Could not send. Check your internet.'}go.disabled=false};
+  form.append(go,er);const d=el('div');d.id='stData';const sent=el('div');sent.id='stSent';
+  l.append(back,form,el('h2','','Sent notifications'),sent,el('h2','','All data'),d)}
+ paintData();if(open)paintSent()}
+
+const _tabs=window.drawTabs,_form=window.drawForm,_list=window.drawList;
+function count(){const L=students();const b=[...$('tabs').children].find(x=>x.textContent.startsWith('Students'));if(b)b.querySelector('small').textContent=L.filter(s=>s.on).length+'/'+L.length}
+window.drawTabs=function(){_tabs();count()};
+window.drawForm=function(){if(cur==='students'){$('formcard').classList.add('hide');return}_form()};
+window.drawList=function(){if(cur==='students'){paintStudents();return}_list()};
+
+function stop(){offs2.forEach(f=>f());offs2=[];U={};P={};N={};open=null}
+function listen(){
+ stop();
+ [['users',v=>U=v],['presence',v=>P=v],['userNotices',v=>N=v]].forEach(([path,set])=>{const r=db.ref(path),cb=r.on('value',s=>{set(s.val()||{});err='';count();paintStudents()},
+  e=>{err=perm(e)?'Permission denied for “'+path+'”. Publish the new database rules (database.rules.json) in Firebase.':'Could not load '+path;toast('Could not load '+path);paintStudents()});offs2.push(()=>r.off('value',cb))})}
+(function wait(){if(window.firebase&&firebase.apps&&firebase.apps.length&&db){if(started)return;started=true;firebase.auth().onAuthStateChanged(u=>{if(u&&!u.isAnonymous)listen();else stop()})}else setTimeout(wait,300)})();
+})();
+</script>
 </body>
 </html>
